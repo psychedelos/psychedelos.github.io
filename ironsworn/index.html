@@ -1729,7 +1729,7 @@ TABS.tracks = () => {
 function trackCard(t) {
   const own = t.owner && charById(t.owner) ? charById(t.owner).name : (t.kind === 'vow' ? 'party' : '');
   const pm = PROG_MOVE[t.kind];
-  let h = `<div class="card trk${t.done ? ' done' : ''}"><div class="trk-h"><span class="nm" data-act="trackedit" data-id="${t.id}" style="cursor:pointer">${esc(t.name)}</span>
+  let h = `<div class="card trk${t.done ? ' done' : ''}"><div class="trk-h"><span class="nm">${esc(t.name)}</span>
     <span class="row"><span class="badge">${RANKS[t.rank]}</span></span></div>
     ${t.kind === 'fight' && !t.done ? `<div class="row" style="margin:4px 0">${S.chars.filter(c => !c.dead).map(c => `<span class="badge${hasInit(t, c.id) ? ' init' : ''}" data-act="inittoggle" data-id="${t.id}" data-cid="${c.id}" style="cursor:pointer">${esc(c.name)}: ${hasInit(t, c.id) ? 'has initiative' : 'foe has initiative'}</span>`).join('')}</div>` : ''}
     <div class="small muted">${own ? esc(own) : ''}${t.background ? ' · background vow' : ''}${t.done ? ' · ' + esc(t.result || 'done') : ''}${t.npc && DATA.npcs[t.npc] ? ' · ' + esc(DATA.npcs[t.npc].nature || '') : ''}</div>
