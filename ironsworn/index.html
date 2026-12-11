@@ -522,8 +522,27 @@ function render() {
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.ui.tab));
   renderStrip();
   const m = $('#main');
+  // Folds: everything starts folded. Within one view, re-renders keep whatever the
+  // player opened or closed; leaving the view (tab, move, site) folds it all again.
+  const view = foldView();
+  if (view === FOLD.view) foldKeys(m).forEach(([k, d]) => { FOLD.open[k] = d.open; });
+  else FOLD.open = {};
+  FOLD.view = view;
   m.innerHTML = (TABS[S.ui.tab] || TABS.sheet)();
+  foldKeys(m).forEach(([k, d]) => { if (k in FOLD.open) d.open = FOLD.open[k]; });
   if (TABS[S.ui.tab + '_after']) TABS[S.ui.tab + '_after']();
+}
+const FOLD = { view: null, open: {} };
+let MVSEQ = 0;
+function foldView() { return [S.ui.tab, MV ? MV.seq : '', SITE_UI.open || ''].join('|'); }
+function foldKeys(root) {
+  const seen = {};
+  return [...root.querySelectorAll('details')].map(d => {
+    const sum = d.querySelector(':scope > summary');
+    const base = (sum ? sum.textContent : '').replace(/[\d()✓]/g, '').trim();
+    seen[base] = (seen[base] || 0) + 1;
+    return [base + '#' + seen[base], d];
+  });
 }
 function renderStrip() {
   const c = CH();
@@ -884,7 +903,7 @@ function openMove(id, preset, keepPrev) {
   const m = DATA.moves[id]; if (!m) return;
   const prev = keepPrev === false ? null : MV;
   const who = (preset && preset.who) || (MV && MV.who) || S.active;
-  MV = { id, key: m.key, who, ctx: Object.assign({}, preset || {}), roll: null, resolved: false, applied: [], picked: {}, adds: 0, opt: null, prev, extra: [], price: null, priceAsk: '' };
+  MV = { id, key: m.key, who, ctx: Object.assign({}, preset || {}), roll: null, resolved: false, applied: [], picked: {}, adds: 0, opt: null, prev, extra: [], price: null, priceAsk: '', seq: ++MVSEQ };
   const c = charById(who); if (c) MV.adds = c.next || 0;
   if ((m.key === 'enter_the_fray') && !MV.ctx.npc && !MV.ctx.foe) {
     const joining = S.tracks.find(t => t.kind === 'fight' && !t.done && !inFight(t, who));
@@ -927,7 +946,7 @@ function moveCard() {
     <span class="badge">${m.book}</span></div>
     <div class="card hl"><h3>${esc(m.name)}</h3>${HELP[m.key] && HELP[m.key].when ? `<p class="when">${esc(HELP[m.key].when)}</p>` : ''}`;
   if (S.chars.length > 1) h += `<div class="row">${S.chars.map(x => `<button class="chip${x.id === c.id ? ' on' : ''}" data-act="mvwho" data-id="${x.id}" ${MV.roll ? 'disabled' : ''}>${esc(x.name)}</button>`).join('')}</div>`;
-  h += `<details ${MV.roll || m.key === 'pay_the_price' ? '' : 'open'}><summary>Rules</summary><div class="rules">${md(m.key === 'pay_the_price' ? m.text.replace(/\{\{table:[^}]+\}\}/g, '(the app rolls this table for you)') : m.text)}</div></details>`;
+  h += `<details><summary>Rules</summary><div class="rules">${md(m.key === 'pay_the_price' ? m.text.replace(/\{\{table:[^}]+\}\}/g, '(the app rolls this table for you)') : m.text)}</div></details>`;
   if (!MV.roll) h += setupHtml(m, c);
   else h += resultBlock(m, c);
   h += '</div>';
