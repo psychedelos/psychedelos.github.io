@@ -610,7 +610,7 @@ document.addEventListener('click', e => {
 });
 /* ---- Undo: every action that changes the game can be rolled back (in this session) ---- */
 const UNDO = [];
-const NOUNDO = new Set(['undo', 'pickchar', 'helptoggle', 'close', 'meteredit', 'statedit', 'export', 'copysave', 'pastesave', 'logcopy']);
+const NOUNDO = new Set(['undo', 'pickchar', 'helptoggle', 'close', 'meteredit', 'statedit', 'export', 'logcopy']);
 function snapState() { const ui = S.ui; delete S.ui; const s = JSON.stringify(S); S.ui = ui; return s; }
 function cloneMV(m) {
   return m ? Object.assign({}, m, { ctx: Object.assign({}, m.ctx), picked: Object.assign({}, m.picked), applied: [...m.applied], extra: [...m.extra],
@@ -727,7 +727,7 @@ function campaignCard() {
     <div class="row"><button class="btn" data-act="newchar">New character</button><button class="btn" data-act="randchar">Random character</button><button class="btn" data-act="truths">World truths</button></div>
     <div class="row" style="margin-top:8px"><label class="ck"><input type="checkbox" data-act="setting" data-k="failure" ${S.settings.failure ? 'checked' : ''}>Failure track (Delve)</label>
       <label class="ck"><input type="checkbox" data-act="setting" data-k="altDanger" ${S.settings.altDanger ? 'checked' : ''}>Alternate Reveal a Danger table</label></div>
-    <div class="row" style="margin-top:8px">${window.top === window ? '<button class="btn sm" data-act="export">Export save</button>' : ''}<button class="btn sm" data-act="import">Import save</button><button class="btn sm" data-act="copysave">Copy save</button><button class="btn sm" data-act="pastesave">Paste save</button>
+    <div class="row" style="margin-top:8px">${window.top === window ? '<button class="btn sm" data-act="export">Export save</button>' : ''}<button class="btn sm" data-act="import">Import save</button>
       <button class="btn sm" data-act="delchar">Delete this character</button><button class="btn sm" data-act="wipe">Erase everything</button></div>
     <input type="file" id="importfile" accept=".json,application/json" hidden></div>`;
 }
@@ -867,9 +867,6 @@ Object.assign(ACT, {
   import: () => { const f = $('#importfile') || Object.assign(document.createElement('input'), { type: 'file', accept: '.json' }); f.onchange = () => {
     const r = new FileReader(); r.onload = () => { try { const x = JSON.parse(r.result); if (!x.chars) throw 0; S = Object.assign(newState(), x); save(); render(); toast('Save loaded'); } catch (e) { toast('That file is not an Ironsworn save'); } };
     r.readAsText(f.files[0]); }; f.click(); },
-  copysave: () => { const txt = JSON.stringify(S); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Save copied: paste it anywhere to keep it'), () => overlay(`<p class="small">Copy this text and keep it somewhere safe:</p><textarea style="min-height:50vh">${esc(txt)}</textarea><button class="btn" data-act="close">Close</button>`)); },
-  pastesave: () => overlay(`<p class="small">Paste a save you copied earlier. It replaces everything on this device.</p><textarea id="pastebox" style="min-height:40vh"></textarea><div class="row"><button class="btn pri" data-act="pastedo">Load</button><button class="btn ghost" data-act="close">Cancel</button></div>`),
-  pastedo: () => { try { const x = JSON.parse($('#pastebox').value); if (!x.chars) throw 0; S = Object.assign(newState(), x); save(); closeOverlay(); render(); toast('Save loaded'); } catch (e) { toast('That is not an Ironsworn save'); } },
   truths: () => drawTruths(),
   truthpick: b => { S.truths[b.dataset.id] = { opt: +b.dataset.o, text: (S.truths[b.dataset.id] || {}).text || '' }; const t = DATA.truths.find(x => x.id === b.dataset.id); log(`Truth -- ${t.name}: ${stripMd(t.opts[+b.dataset.o].d)}`, 'note'); save(); drawTruths(); },
   truthroll: b => { const t = DATA.truths.find(x => x.id === b.dataset.id); const v = d(100); const o = t.opts.findIndex(x => v >= x.a && v <= x.b); S.truths[t.id] = { opt: o, text: '' }; log(`Truth -- ${t.name} (rolled ${v}): ${stripMd(t.opts[o].d)}`, 'note'); save(); drawTruths(); },
