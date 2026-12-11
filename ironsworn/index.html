@@ -171,6 +171,11 @@ details > summary { cursor:pointer; color:var(--muted); font-size:.85rem; paddin
 .ovbox { background:var(--bg); border:1px solid var(--line2); border-radius:16px 16px 0 0; width:100%; max-width:760px; max-height:88vh; overflow:auto;
   padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 20px); }
 .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom,0px) + 20px); background:#3a2c20; color:var(--fg); border:1px solid var(--accent); border-radius:999px; padding:9px 16px; font-size:.88rem; z-index:60; max-width:90vw; }
+/* pick cards: reroll / pick another / envision your own */
+.pickrow { margin-top:8px; flex-wrap:nowrap; }
+.pickrow .picksel { flex:1 1 auto; width:100%; min-width:0; text-overflow:ellipsis; }
+.pickrow .btn { flex:0 0 auto; white-space:nowrap; }
+.res .pickenv { width:100%; margin-top:4px; }
 
 </style>
 </head>
@@ -531,7 +536,7 @@ function render() {
   if (view === FOLD.view) foldKeys(m).forEach(([k, d]) => { FOLD.open[k] = d.open; });
   else FOLD.open = {};
   FOLD.view = view;
-  m.innerHTML = (TABS[S.ui.tab] || TABS.sheet)();
+  m.innerHTML = expandPicks((TABS[S.ui.tab] || TABS.sheet)());
   foldKeys(m).forEach(([k, d]) => { if (k in FOLD.open) d.open = FOLD.open[k]; });
   if (TABS[S.ui.tab + '_after']) TABS[S.ui.tab + '_after']();
 }
@@ -1076,7 +1081,7 @@ const PRE = {
     const notes = [`Companion health ${before} → ${sel.a.ctrl.health}.`]; if (v < 0) notes.push(...meter(c, 'mom', v));
     MV.opt = { label: sel.a.ctrl.health > c.stats.heart ? 'companion health' : 'heart', val: Math.max(sel.a.ctrl.health, c.stats.heart) }; return notes;
   },
-  delve_the_depths: (c, x) => { const t = trackById(x.track); if (!t || !t.site) return []; const f = rollFeature(t); x.feature = f; return [`Area: ${f.text} (${f.from} ${f.roll})`]; },
+  delve_the_depths: (c, x) => { const t = trackById(x.track); if (!t || !t.site) return []; MV.extra.push(newPick('area', t.id)); return []; },
 };
 function doRoll() {
   const m = DATA.moves[MV.id], c = whoChar(), x = MV.ctx;
@@ -1583,17 +1588,11 @@ function dangerRoll(t, depth = 0) {
   return res;
 }
 function danger(t, alt) {
-  const res = alt ? rollTable('delve/oracles/moves/reveal_a_danger_alt') : dangerRoll(t);
-  log('Reveal a Danger: ' + resultText(res), 'oracle');
-  let h = resultHtml(res);
-  if (t && t.site && /denizen/i.test(JSON.stringify([res.text, res.subs.map(s => s.text)]))) h += `<div class="fx"><button class="btn sm" data-act="denroll" data-id="${t.id}">Roll a denizen</button></div>`;
+  const h = newPick('danger', t && t.site ? t.id : null, alt);
   MV ? MV.extra.push(h) : SITE_UI.extra = h;
 }
 function opportunity(t) {
-  const res = rollTable('delve/oracles/moves/find_an_opportunity');
-  log('Find an Opportunity: ' + resultText(res), 'oracle');
-  let h = resultHtml(res);
-  if (t && t.site && /denizen/i.test(res.text)) h += `<div class="fx"><button class="btn sm" data-act="denroll" data-id="${t.id}">Roll a denizen</button></div>`;
+  const h = newPick('opp', t && t.site ? t.id : null);
   MV ? MV.extra.push(h) : SITE_UI.extra = h;
 }
 function denizen(t) {
@@ -1662,7 +1661,7 @@ Object.assign(ACT, {
   threatmile: b => { const t = trackById(b.dataset.id); const v = trackById(t.vow); if (v) { const n = markProgress(v, 1); log('Threat prevented. ' + n, 'fx'); } save(); render(); },
   siteopen: b => { SITE_UI.open = b.dataset.id; SITE_UI.extra = ''; render(); },
   siteclose: () => { SITE_UI.open = null; SITE_UI.extra = ''; render(); },
-  sitefeature: b => { const t = trackById(b.dataset.id); const f = rollFeature(t); log(`${t.name} -- area feature (${f.from} ${f.roll}): ${f.text}`, 'oracle'); SITE_UI.extra = `<div class="res"><div class="on">${esc(f.from)} feature · ${f.roll}</div><div class="rv">${esc(f.text)}</div>${f.row && f.row.s ? `<div class="fx">${f.row.s.map(o => DATA.oracles[o] ? `<button class="btn sm" data-oracle="${o}">Roll ${esc(DATA.oracles[o].name)}</button>` : '').join('')}</div>` : ''}</div>`; save(); render(); },
+  sitefeature: b => { SITE_UI.extra = newPick('area', b.dataset.id); save(); render(); },
   sitedanger: b => { SITE_UI.extra = ''; const keep = MV; MV = null; danger(trackById(b.dataset.id)); MV = keep; save(); render(); },
   siteopp: b => { SITE_UI.extra = ''; const keep = MV; MV = null; opportunity(trackById(b.dataset.id)); MV = keep; save(); render(); },
   siteden: b => { SITE_UI.extra = denizen(trackById(b.dataset.id)); save(); render(); },
@@ -1711,6 +1710,121 @@ TABS.delve_after = () => {
   $$('[data-den]').forEach(inp => inp.addEventListener('change', () => { const t = trackById(SITE_UI.open); const z = t.site.den[+inp.dataset.den];
     if (inp.value !== (z.npc && DATA.npcs[z.npc] ? DATA.npcs[z.npc].name : '')) { z.name = inp.value; const hit = Object.values(DATA.npcs).find(n => n.name.toLowerCase() === inp.value.trim().toLowerCase()); z.npc = hit ? hit._id : ''; if (hit) z.rank = hit.rank; } save(); render(); }));
 };
+
+/* ================= Pick cards: rolled results the rules let you change =================
+   Find an Opportunity, Reveal a Danger and a site's area are rolled as usual, then the card lets you
+   reroll, hand-pick another entry from the same table(s), or envision your own (optional note).
+   Each card owns one log line, which is rewritten (never duplicated) as the choice changes. */
+const PICK_KIND = { opp: 'opportunity', danger: 'danger', area: 'area' };
+
+function pickGroups(p) {
+  const t = p.site ? trackById(p.site) : null;
+  const th = t && t.site ? DATA.themes[t.site.theme] : null, dm = t && t.site ? DATA.domains[t.site.domain] : null;
+  const rows = (g, list) => list.map((r, i) => ({ key: g + ':' + i, t: r.t, s: r.s, r: r.r }));
+  if (p.k === 'opp') return [{ label: '', rows: rows('o', DATA.oracles['delve/oracles/moves/find_an_opportunity'].rows) }];
+  if (p.k === 'area') return [th && { label: th.name + ' (theme)', rows: rows('th', th.f) }, dm && { label: dm.name + ' (domain)', rows: rows('dm', dm.f) }].filter(Boolean);
+  if (p.alt) return [{ label: '', rows: rows('a', DATA.oracles['delve/oracles/moves/reveal_a_danger_alt'].rows) }];
+  return [th && { label: th.name + ' (theme)', rows: rows('th', th.d) }, dm && { label: dm.name + ' (domain)', rows: rows('dm', dm.d) },
+    { label: 'General', rows: rows('g', DATA.oracles['delve/oracles/moves/reveal_a_danger'].rows) }].filter(Boolean);
+}
+function pickRow(p, key) { for (const g of pickGroups(p)) for (const r of g.rows) if (r.key === key) return r; return null; }
+/* Which option a rolled result corresponds to */
+function pickKeyOf(p, res) {
+  const want = res.row ? res.row.t : res.text;
+  for (const g of pickGroups(p)) {
+    if (res.from && !g.label.startsWith(res.from)) continue;
+    for (const r of g.rows) if (r.t === want) return r.key;
+  }
+  return '';
+}
+function pickTitle(p) {
+  if (p.k === 'area') { const t = trackById(p.site); return `${t ? t.name : 'Site'} -- area`; }
+  return p.k === 'opp' ? 'Find an Opportunity' : 'Reveal a Danger';
+}
+function pickRollText(p) { return p.res.from ? `${p.res.from} ${p.res.roll}` : String(p.res.roll); }
+function pickLogText(p) {
+  const rolled = `${pickRollText(p)}: ${stripMd(p.res.text)}`;
+  if (p.sel === 'env') return `${pickTitle(p)}: envisioned my own ${PICK_KIND[p.k]}${p.note ? ': ' + p.note : ` (rolled ${rolled})`}`;
+  if (p.sel !== p.rolledKey) { const r = pickRow(p, p.sel); return `${pickTitle(p)}: picked "${stripMd(r ? r.t : '')}" (rolled ${rolled})`; }
+  return `${pickTitle(p)}${p.rerolls ? ' (rerolled)' : ''} (${pickRollText(p)}): ${stripMd(p.res.text)}${p.res.subs && p.res.subs.length ? ' -- ' + p.res.subs.map(s => stripMd(s.text)).join(' / ') : ''}`;
+}
+function pickSyncLog(p) {
+  const e = S.log.find(x => x.pid === p.id);
+  if (e) e.x = plain(pickLogText(p)); else { log(pickLogText(p), 'oracle'); S.log[S.log.length - 1].pid = p.id; }
+}
+function pickRoll(k, site, alt) {
+  const t = site ? trackById(site) : null;
+  if (k === 'opp') return rollTable('delve/oracles/moves/find_an_opportunity');
+  if (k === 'area') { const f = rollFeature(t); return { roll: f.roll, from: f.from, text: f.text, row: f.row, subs: [] }; }
+  const r = alt ? rollTable('delve/oracles/moves/reveal_a_danger_alt') : dangerRoll(t);
+  if (!r.id && / danger$/.test(r.name)) r.from = r.name.replace(/ danger$/, '');
+  return r;
+}
+/* Make a new card; returns the marker to put wherever the result shows. */
+function newPick(k, site, alt) {
+  S.picks = S.picks || {};
+  const p = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), k, site: site || null, alt: !!(alt || (k === 'danger' && S.settings.altDanger)), rerolls: 0, note: '' };
+  p.res = pickRoll(k, site, p.alt);
+  p.rolledKey = pickKeyOf(p, p.res); p.sel = p.rolledKey;
+  S.picks[p.id] = p;
+  const ids = Object.keys(S.picks); if (ids.length > 60) ids.slice(0, ids.length - 60).forEach(i => delete S.picks[i]);
+  pickSyncLog(p);
+  return `<div data-pick="${p.id}"></div>`;
+}
+function pickHtml(p) {
+  const t = p.site ? trackById(p.site) : null;
+  const opts = pickGroups(p).map(g => {
+    const o = g.rows.map(r => `<option value="${r.key}" ${p.sel === r.key ? 'selected' : ''}>${esc(stripMd(r.t))}</option>`).join('');
+    return g.label ? `<optgroup label="${esc(g.label)}">${o}</optgroup>` : o;
+  }).join('');
+  const sel = `<select class="picksel" data-picksel="${p.id}"><option value="env" ${p.sel === 'env' ? 'selected' : ''}>Envision my own…</option>${opts}</select>`;
+  let body, text, sugg = null;
+  if (p.sel === 'env') {
+    body = `<div class="rv muted">Envisioned</div><input class="grow pickenv" data-pickenv="${p.id}" placeholder="Describe it (optional)" value="${esc(p.note)}">`;
+    text = p.note;
+  } else if (p.sel === p.rolledKey && p.res) {
+    const r = p.res;
+    body = `<div class="rv">${md(r.text, true)}</div>${(r.subs || []).map(s => resultHtml(s, false)).join('')}`;
+    text = JSON.stringify([r.text, (r.subs || []).map(s => s.text)]); sugg = r.row && r.row.s;
+  } else {
+    const r = pickRow(p, p.sel);
+    body = `<div class="rv">${md(r ? r.t : '', true)}</div>`; text = r ? r.t : ''; sugg = r && r.s;
+  }
+  const how = p.sel === 'env' ? 'your own' : p.sel === p.rolledKey ? `${p.rerolls ? 'rerolled · ' : ''}${pickRollText(p)}` : 'picked';
+  let h = `<div class="res pickcard"><div class="on">${esc(pickTitle(p).replace(/ -- area$/, ' · area'))} · ${how}</div>${body}
+    <div class="row pickrow">${sel}<button class="btn sm" data-act="pickre" data-id="${p.id}" aria-label="Reroll">↻ Reroll</button></div>`;
+  const fx = [];
+  if (sugg) sugg.forEach(o => { if (DATA.oracles[o]) fx.push(`<button class="btn sm" data-oracle="${o}">Roll ${esc(DATA.oracles[o].name)}</button>`); });
+  if (t && t.site && p.k !== 'area' && /denizen/i.test(text || '')) fx.push(`<button class="btn sm" data-act="denroll" data-id="${t.id}">Roll a denizen</button>`);
+  if (fx.length) h += `<div class="fx">${fx.join('')}</div>`;
+  return h + '</div>';
+}
+function expandPicks(html) {
+  return html.replace(/<div data-pick="([a-z0-9]+)"><\/div>/g, (m, id) => (S.picks && S.picks[id] ? pickHtml(S.picks[id]) : ''));
+}
+Object.assign(ACT, {
+  pickre: b => {
+    const p = S.picks[b.dataset.id]; if (!p) return;
+    p.res = pickRoll(p.k, p.site, p.alt); p.rolledKey = pickKeyOf(p, p.res); p.sel = p.rolledKey; p.rerolls++; p.note = '';
+    pickSyncLog(p); save(); render();
+  },
+});
+/* Dropdown: a change counts as an action (undoable). The note box saves as you type, no re-render. */
+document.addEventListener('change', e => {
+  const s = e.target.closest('[data-picksel]'); if (!s) return;
+  const p = S.picks[s.dataset.picksel]; if (!p) return;
+  const before = snapState(), mvBefore = cloneMV(MV), logLen = S.log.length;
+  p.sel = s.value; if (p.sel !== 'env') p.note = '';
+  pickSyncLog(p); save();
+  UNDO.push({ s: before, mv: mvBefore, logLen }); if (UNDO.length > 40) UNDO.shift(); $('#undobtn').hidden = false;
+  render();
+  if (p.sel === 'env') { const i = document.querySelector(`[data-pickenv="${p.id}"]`); if (i) i.focus(); }
+});
+document.addEventListener('input', e => {
+  const i = e.target.closest('[data-pickenv]'); if (!i) return;
+  const p = S.picks[i.dataset.pickenv]; if (!p) return;
+  p.note = i.value.trim(); pickSyncLog(p); save();
+});
 
 /* ================= Tracks tab: vows, fights, journeys, sites, threats, others ================= */
 const KINDS = [['vow', 'Vows'], ['fight', 'Fights'], ['journey', 'Journeys'], ['site', 'Delve sites'], ['threat', 'Threats'], ['other', 'Other tracks']];
