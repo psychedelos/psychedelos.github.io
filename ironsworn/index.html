@@ -416,17 +416,18 @@ function tableHtml(id) {
   if (!cols.length) return '';
   return cols.map(c => `<p><b>${esc(c.name)}</b></p>` + tableHtml(c.id)).join('');
 }
-function md(t, inl) {
+function md(t, inl, fold) {
+  const wrap = h => fold ? `<details><summary>Table (the app rolls it for you)</summary>${h}</details>` : h;
   if (inl && !/\n\s*\*\s/.test(t)) return inline(t);
   const out = [];
   for (const para of String(t || '').split(/\n\s*\n/)) {
     const tm = para.match(/^\{\{table:([^}]+)\}\}$/);
-    if (tm) { out.push(tableHtml(tm[1])); continue; }
+    if (tm) { out.push(wrap(tableHtml(tm[1]))); continue; }
     const lines = para.split('\n');
     if (lines.every(l => /^\s*\*\s/.test(l))) { out.push('<ul>' + lines.map(l => `<li>${inline(l.replace(/^\s*\*\s/, ''))}</li>`).join('') + '</ul>'); continue; }
     if (lines.length > 1 && lines.every(l => /\|/.test(l))) {
       const rows = lines.filter(l => !/^[-| ]+$/.test(l)).map(l => l.split('|').map(x => x.trim()));
-      out.push('<table>' + rows.map(r => '<tr>' + r.map(c => `<td>${inline(c)}</td>`).join('') + '</tr>').join('') + '</table>');
+      out.push(wrap('<table>' + rows.map(r => '<tr>' + r.map(c => `<td>${inline(c)}</td>`).join('') + '</tr>').join('') + '</table>'));
       continue;
     }
     const first = [], rest = [];
@@ -647,10 +648,10 @@ function showOracle(id) {
   if (S.ui.tab === 'log') render();
 }
 function natureCard(x) {
+  const tbl = (lab, rows) => `<details><summary>${lab} table</summary><div class="rules"><table>${rows.map(r => `<tr><td>${r.a}-${r.b}</td><td>${inline(r.t)}</td></tr>`).join('')}</table></div></details>`;
   return `<div class="card"><h3>${esc(x.name)}</h3><p class="muted small">${esc(x.sum || '')}</p>
-    <details><summary>Description</summary><div class="rules">${md(x.desc || '')}</div></details>
-    <p class="small"><b>Features</b></p><div class="rules"><table>${x.f.map(r => `<tr><td>${r.a}-${r.b}</td><td>${inline(r.t)}</td></tr>`).join('')}</table></div>
-    <p class="small"><b>Dangers</b></p><div class="rules"><table>${x.d.map(r => `<tr><td>${r.a}-${r.b}</td><td>${inline(r.t)}</td></tr>`).join('')}</table></div></div>`;
+    <div class="rules">${md(x.desc || '')}</div>
+    ${tbl('Features', x.f)}${tbl('Dangers', x.d)}</div>`;
 }
 function assetInfo(id) {
   const a = DATA.assets[id];
@@ -1178,7 +1179,7 @@ function resultBlock(m, c) {
     return h + `<div class="card"><p>Burn momentum (${sign(c.mom)}) for a <b>${OUTN[outcomeOf(c.mom, r.c1, r.c2)]}</b>? Momentum resets to ${sign(resetMom(c))}.</p>
       <div class="row"><button class="btn pri" data-act="mvburn" data-v="1">Burn momentum</button><button class="btn" data-act="mvburn" data-v="0">Keep ${OUTN[r.out].toLowerCase()}</button></div></div>`;
   }
-  h += `<div class="rules">${md(m.out[r.out] || '')}</div>`;
+  h += `<div class="rules">${md(m.out[r.out] || '', false, true)}</div>`;
   if (MV.applied.length) h += `<div class="applied">${MV.applied.map(a => `<div>${esc(a)}</div>`).join('')}</div>`;
   h += fxButtons(MV.fx);
   h += priceBlock();
