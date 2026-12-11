@@ -177,6 +177,12 @@ details > summary { cursor:pointer; color:var(--muted); font-size:.85rem; paddin
 .pickrow .picksel { flex:1 1 auto; width:100%; min-width:0; text-overflow:ellipsis; }
 .pickrow .btn { flex:0 0 auto; white-space:nowrap; }
 .res .pickenv { width:100%; margin-top:4px; }
+/* regions: one fold each, name + summary when closed */
+details.region > summary { list-style:none; cursor:pointer; }
+details.region > summary::-webkit-details-marker { display:none; }
+details.region > summary b::before { content:'\25B8\00a0'; color:var(--muted); }
+details.region[open] > summary b::before { content:'\25BE\00a0'; }
+details.region > .rules { margin-top:8px; }
 
 </style>
 </head>
@@ -993,7 +999,7 @@ function setupHtml(m, c) {
       <div class="row small"><select data-ctx="npc" data-rerender="1">${foeOptions()}</select></div>
       <div class="row small"><input class="grow" placeholder="Foe name" data-ctx="foe" value="${esc(x.foe || (x.npc ? DATA.npcs[x.npc].name : ''))}"></div>
       ${rankSel('frank', x.frank || (x.npc ? DATA.npcs[x.npc].rank : 2))}`;
-    if (x.npc) { const n = DATA.npcs[x.npc]; h += `<details><summary>${esc(n.name)}</summary><div class="rules small"><p><b>Features:</b> ${esc((n.features || []).join('; '))}</p><p><b>Drives:</b> ${esc((n.drives || []).join('; '))}</p><p><b>Tactics:</b> ${esc((n.tactics || []).join('; '))}</p>${md(n.description || '')}</div></details>`; }
+    if (x.npc) { const n = DATA.npcs[x.npc]; h += `<details><summary>${esc(n.name)}</summary><div class="rules small"><p><b>Features:</b> ${(n.features || []).map(x => inline(x)).join('; ')}</p><p><b>Drives:</b> ${(n.drives || []).map(x => inline(x)).join('; ')}</p><p><b>Tactics:</b> ${(n.tactics || []).map(x => inline(x)).join('; ')}</p>${md(n.description || '')}</div></details>`; }
     const fights = tracksFor('fight', MV.who);
     if (fights.length) h += `<label class="ck small"><input type="checkbox" data-ctx="useExisting" ${x.useExisting ? 'checked' : ''} data-rerender="1">Use an existing fight track</label>${x.useExisting ? trackSelect('fight') : ''}`;
   }
@@ -1942,7 +1948,7 @@ TABS.oracles = () => {
       .map(([k, l]) => `<button class="btn" data-act="ogen" data-k="${k}">${l}</button>`).join('')}</div>
     <h2>All oracles</h2><div class="otree">${DATA.oracleTree.map(g => oGroup(g)).join('')}</div>
     <h2>Foes</h2><div class="otree">${DATA.npcCats.map(g => `<details><summary>${esc(g.name)} (${g.ids.length})</summary>${g.ids.map(id => foeCard(id)).join('')}</details>`).join('')}</div>
-    <h2>World</h2><div class="otree"><details><summary>Regions of the Ironlands</summary>${Object.values(DATA.regions).map(r => `<div class="card"><b>${esc(r.name)}</b><div class="small muted">${esc(r.sum || '')}</div><div class="rules small">${md(r.desc || '')}${r.feat ? '<ul>' + r.feat.map(f => `<li>${inline(f)}</li>`).join('') + '</ul>' : ''}${r.q ? `<p><i>Quest starter:</i> ${inline(r.q)}</p>` : ''}</div></div>`).join('')}</details>
+    <h2>World</h2><div class="otree"><details><summary>Regions of the Ironlands</summary>${Object.values(DATA.regions).map(r => `<details class="card region"><summary><b>${esc(r.name)}</b><div class="small muted">${esc(stripMd(r.sum || ''))}</div></summary><div class="rules small">${md(r.desc || '')}${r.feat ? '<ul>' + r.feat.map(f => `<li>${inline(f)}</li>`).join('') + '</ul>' : ''}${r.q ? `<p><i>Quest starter:</i> ${inline(r.q)}</p>` : ''}</div></details>`).join('')}</details>
       <details><summary>Your truths</summary>${DATA.truths.map(t => { const s = S.truths[t.id]; return `<p class="small"><b>${esc(t.name)}:</b> ${s ? md(t.opts[s.opt].d, true) : '<span class="muted">not set</span>'}</p>`; }).join('')}<button class="btn sm" data-act="truths">Set truths</button></details></div>`;
 };
 function oGroup(g, depth = 0) {
@@ -1953,7 +1959,7 @@ function oGroup(g, depth = 0) {
 function foeCard(id) {
   const n = DATA.npcs[id];
   return `<details style="margin-left:10px"><summary>${esc(n.name)} · ${RANKS[n.rank]}</summary><div class="card rules small">
-    <p><b>Features:</b> ${esc((n.features || []).join('; '))}</p><p><b>Drives:</b> ${esc((n.drives || []).join('; '))}</p><p><b>Tactics:</b> ${esc((n.tactics || []).join('; '))}</p>
+    <p><b>Features:</b> ${(n.features || []).map(x => inline(x)).join('; ')}</p><p><b>Drives:</b> ${(n.drives || []).map(x => inline(x)).join('; ')}</p><p><b>Tactics:</b> ${(n.tactics || []).map(x => inline(x)).join('; ')}</p>
     ${md(n.description || '')}${n.quest_starter ? `<p><i>Quest starter:</i> ${inline(n.quest_starter)}</p>` : ''}
     <button class="btn sm pri" data-act="fightden" data-npc="${id}" data-name="${esc(n.name)}">Enter the Fray</button></div></details>`;
 }
