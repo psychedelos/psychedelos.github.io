@@ -703,8 +703,11 @@ function campaignCard() {
       <button class="btn sm" data-act="delchar">Delete this character</button><button class="btn sm" data-act="wipe">Erase everything</button></div>
     <input type="file" id="importfile" accept=".json,application/json" hidden></div>`;
 }
+const EXTRA_OPTS = { 'classic/assets/companion/kindred': { expertise: { label: 'expertise' } } };
+const hasRarity = id => Object.values(DATA.rarities).some(r => r.asset === id);
 function assetCard(c, a, i) {
-  const A = DATA.assets[a.id]; if (!A) return '';
+  const A0 = DATA.assets[a.id]; if (!A0) return '';
+  const A = Object.assign({}, A0, { opts: Object.assign({}, A0.opts, EXTRA_OPTS[a.id] || {}) });
   const rar = a.rarity ? DATA.rarities[a.rarity] : null;
   return `<div class="asset"><div class="row sp"><div><div class="cat">${esc(A.cat)}${A.impact ? ' · counts as a debility' : ''}</div><h3>${esc(A.name)}</h3></div>
       <button class="btn sm ghost" data-act="assetdel" data-i="${i}">Remove</button></div>
@@ -718,7 +721,7 @@ function assetCard(c, a, i) {
     ${Object.entries(A.ctrl).filter(([k, x]) => x.type === 'checkbox' || x.type === 'card_flip').map(([k, x]) =>
       `<label class="ck small"><input type="checkbox" data-act="ctrlck" data-i="${i}" data-k="${k}" ${a.ctrl[k] ? 'checked' : ''}>${esc(cap(x.label))}</label>`).join('')}
     ${rar ? `<div class="small" style="margin-top:6px">✦ <b>${esc(rar.name)}</b> (rarity): when this asset aids a move, you may roll the rarity die instead of the action die (Wield a Rarity).</div>`
-      : `<div class="row" style="margin-top:6px"><button class="btn sm ghost" data-act="raritypick" data-i="${i}">Attach a rarity</button></div>`}
+      : (hasRarity(a.id) ? `<div class="row" style="margin-top:6px"><button class="btn sm ghost" data-act="raritypick" data-i="${i}">Attach a rarity</button></div>` : '')}
   </div>`;
 }
 function addAsset(c, id) {
