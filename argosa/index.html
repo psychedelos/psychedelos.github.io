@@ -16,6 +16,8 @@
           --accent:#c9925a; --yes:#9fd18b; --no:#e58a7a; --red:#8e1b1b; --ivory:#e8dcc2; color-scheme:dark; }
   * { box-sizing:border-box; min-width:0; }
   html,body { margin:0; background:var(--bg); color:var(--fg); font-family: Georgia, "Times New Roman", serif; }
+  /* iOS: no double-tap zoom, so fast taps on buttons register as separate taps; pinch zoom still works */
+  html, body, button, a, input, select, textarea, label, summary, [data-act] { touch-action:manipulation; }
   body { display:flex; flex-direction:column; align-items:center; overflow-x:clip;
     padding: calc(env(safe-area-inset-top, 0px) + 20px) calc(env(safe-area-inset-right, 0px) + 14px) calc(env(safe-area-inset-bottom, 0px) + 32px) calc(env(safe-area-inset-left, 0px) + 14px); }
   html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
