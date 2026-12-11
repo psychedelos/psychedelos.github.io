@@ -865,8 +865,14 @@ Object.assign(ACT, {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   },
   import: () => { const f = $('#importfile') || Object.assign(document.createElement('input'), { type: 'file', accept: '.json' }); f.onchange = () => {
-    const r = new FileReader(); r.onload = () => { try { const x = JSON.parse(r.result); if (!x.chars) throw 0; S = Object.assign(newState(), x); save(); render(); toast('Save loaded'); } catch (e) { toast('That file is not an Ironsworn save'); } };
-    r.readAsText(f.files[0]); }; f.click(); },
+    const file = f.files[0]; if (!file) return;
+    const r = new FileReader(); r.onload = () => {
+      let x; try { x = JSON.parse(r.result); if (!x.chars) throw 0; } catch (e) { toast('That file is not an Ironsworn save'); return; }
+      const who = x.chars.map(c => c.name).filter(Boolean).join(', ') || 'no characters';
+      ask(`Load "${file.name}" (${who})? It replaces everything on this device: characters, tracks, sites and the log. Export first if you want to keep what's here.`,
+        () => { S = Object.assign(newState(), x); save(); render(); toast('Save loaded'); }, 'Load save');
+    };
+    r.readAsText(file); f.value = ''; }; f.click(); },
   truths: () => drawTruths(),
   truthpick: b => { S.truths[b.dataset.id] = { opt: +b.dataset.o, text: (S.truths[b.dataset.id] || {}).text || '' }; const t = DATA.truths.find(x => x.id === b.dataset.id); log(`Truth -- ${t.name}: ${stripMd(t.opts[+b.dataset.o].d)}`, 'note'); save(); drawTruths(); },
   truthroll: b => { const t = DATA.truths.find(x => x.id === b.dataset.id); const v = d(100); const o = t.opts.findIndex(x => v >= x.a && v <= x.b); S.truths[t.id] = { opt: o, text: '' }; log(`Truth -- ${t.name} (rolled ${v}): ${stripMd(t.opts[o].d)}`, 'note'); save(); drawTruths(); },
