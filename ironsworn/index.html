@@ -1061,7 +1061,7 @@ function rollOptions(m, c) {
     h += `<div class="small muted" style="margin-top:6px">Your assets for this move (tap a bonus to add it when it applies):</div>`;
     h += rem.map(r => { const key = r.ai + ':' + r.ab.text.length; const b = abilityBonus(r.ab.text); const on = MV.assetBon[key];
       const nm = esc(r.a.opts.name || DATA.assets[r.a.id].name);
-      const chip = n => `<button class="chip${on && on.add === n ? ' on' : ''}" data-act="mvasset" data-key="${key}" data-add="${n}" data-mom="${b.mom}" data-strong="${b.strong ? 1 : 0}" data-name="${nm}">${n ? '+' + n : ''}${n && b.mom ? ' / ' : ''}${b.mom ? '+' + b.mom + ' mom' : ''}</button>`;
+      const chip = n => `<button class="chip${on && on.add === n ? ' on' : ''}" data-act="mvasset" data-key="${key}" data-add="${n}" data-mom="${b.mom}" data-strong="${b.strong ? 1 : 0}" data-name="${nm}">${n ? '+' + n : '+' + b.mom + ' momentum'}</button>`;
       return `<div class="abil small"><span class="chips">${b ? b.adds.map(chip).join('') : '\u2022'}</span><div class="rules"><b>${nm}:</b> ${md(r.ab.text, true)}</div></div>`; }).join('');
   }
   const rar = c.assets.filter(a => a.rarity && DATA.assets[a.id].abil.some((ab, j) => a.on[j] && ab.enh.includes(m.id)));
