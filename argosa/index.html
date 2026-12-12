@@ -309,6 +309,7 @@
   details.ab .cell { margin-top:6px; font-size:.92rem; }
   .cnote { color:var(--muted); font-size:.8rem; line-height:1.45; margin-top:6px; }
   .chipbtn.ready { background:var(--accent); color:#1b140e; border-color:var(--accent); }
+  .chipbtn.on { background:#3a2c20; border-color:var(--accent); }
 </style>
 
 <section class="panel" id="p-tables" hidden>
@@ -760,7 +761,7 @@ const GENS = {
   } },
   lair: { title: 'Lair Treasure', sub: 'Treasure - by the HD of the lair', run() {
     const lt = T('Lair Treasure');
-    return '<div class="hint">Choose the predominant or highest HD of the vanquished:</div><div class="hdpick">' +
+    return '<div class="hint">Choose the predominant or highest HD of the vanquished (tap again to reroll):</div><div class="hdpick">' +
       lt.rows.map((r, i) => '<button class="chipbtn" data-lair="' + i + '">HD ' + r.k + '</button>').join('') + '</div><div id="lairOut"></div>';
   } }
 };
@@ -795,10 +796,12 @@ function openGen(g) {
   if (g === 'character') { openCharacter(); return; }
   const G = GENS[g];
   openSheet(G.title, G.sub);
-  $('sbody').innerHTML = '<div class="ctrls"><button class="go" id="ggo">' + (g === 'lair' ? 'Choose HD' : 'Generate') + '</button></div><div id="gout">' + G.run() + '</div>';
-  $('ggo').addEventListener('click', () => { $('gout').innerHTML = G.run(); sheet.scrollTop = 0; });
+  // Lair Treasure is rolled by tapping an HD button (tap again to reroll), so it has no Generate button
+  $('sbody').innerHTML = (g === 'lair' ? '' : '<div class="ctrls"><button class="go" id="ggo">Generate</button></div>') + '<div id="gout">' + G.run() + '</div>';
+  if ($('ggo')) $('ggo').addEventListener('click', () => { $('gout').innerHTML = G.run(); sheet.scrollTop = 0; });
 }
-$('sbody').addEventListener('click', e => { const b = e.target.closest('[data-lair]'); if (b && $('lairOut')) { $('lairOut').innerHTML = lairRoll(+b.dataset.lair); } });
+$('sbody').addEventListener('click', e => { const b = e.target.closest('[data-lair]'); if (b && $('lairOut')) {
+  document.querySelectorAll('[data-lair]').forEach(x => x.classList.toggle('on', x === b)); $('lairOut').innerHTML = lairRoll(+b.dataset.lair); } });
 // ---------- character generator (Character Creation, p.8) ----------
 const ATTR = ['Str', 'Dex', 'Con', 'Int', 'Perc', 'Will', 'Cha'];
 const ATTR_LONG = { Str: 'Strength', Dex: 'Dexterity', Con: 'Constitution', Int: 'Intelligence', Perc: 'Perception', Will: 'Willpower', Cha: 'Charisma' };
