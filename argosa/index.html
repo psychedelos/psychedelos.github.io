@@ -217,9 +217,10 @@
 
   /* sheet */
   .sheet { position:fixed; inset:0; background:var(--bg); z-index:20; overflow-y:auto; display:none;
-    padding: calc(env(safe-area-inset-top, 0px) + 12px) calc(env(safe-area-inset-right, 0px) + 14px) calc(env(safe-area-inset-bottom, 0px) + 40px) calc(env(safe-area-inset-left, 0px) + 14px); }
+    padding: calc(env(safe-area-inset-top, 0px) + 26px) calc(env(safe-area-inset-right, 0px) + 14px) calc(env(safe-area-inset-bottom, 0px) + 40px) calc(env(safe-area-inset-left, 0px) + 14px); }
   .sheet.open { display:block; }
-  .shead { position:sticky; top:calc(-12px - env(safe-area-inset-top, 0px)); padding-top:calc(env(safe-area-inset-top, 0px) + 12px) !important; margin-top:calc(-12px - env(safe-area-inset-top, 0px)) !important; background:var(--bg); display:flex; align-items:center; gap:10px; padding:6px 0 10px;
+  /* the header sits 26px below the status bar (like the main page title), clear of the blur iOS draws under it */
+  .shead { position:sticky; top:calc(-26px - env(safe-area-inset-top, 0px)); padding-top:calc(env(safe-area-inset-top, 0px) + 26px) !important; margin-top:calc(-26px - env(safe-area-inset-top, 0px)) !important; background:var(--bg); display:flex; align-items:center; gap:10px; padding:6px 0 10px;
     border-bottom:1px solid var(--line); z-index:2; max-width:760px; margin:0 auto; }
   .sback { background:transparent; border:1px solid var(--line); color:var(--fg); border-radius:10px; font-size:1.2rem;
     width:44px; height:44px; cursor:pointer; flex:none; }
@@ -556,17 +557,19 @@ function fullTable(t, pick) {
 }
 
 // ---------- index ----------
+// the Backgrounds table only feeds the Character generator, so it isn't listed on its own
+const LISTED = () => TABLES.filter(t => t.title !== 'Backgrounds');
 function buildIndex(filter) {
   const q = (filter || '').trim().toLowerCase();
   const box = $('tindex');
   $('genBox').hidden = !!q;
   if (q) {
-    const hits = TABLES.filter(t => (t.title + ' ' + t.chapter + ' ' + t.path).toLowerCase().includes(q));
+    const hits = LISTED().filter(t => (t.title + ' ' + t.chapter + ' ' + t.path).toLowerCase().includes(q));
     box.innerHTML = hits.length ? '<div class="tlist">' + hits.map(btnHtml).join('') + '</div>' : '<div class="empty">No table matches.</div>';
     return;
   }
   const chaps = [];
-  TABLES.forEach(t => { let c = chaps.find(c => c.n === t.chapterNum); if (!c) chaps.push(c = { n: t.chapterNum, name: t.chapter, ts: [] }); c.ts.push(t); });
+  LISTED().forEach(t => { let c = chaps.find(c => c.n === t.chapterNum); if (!c) chaps.push(c = { n: t.chapterNum, name: t.chapter, ts: [] }); c.ts.push(t); });
   chaps.sort((a, b) => a.n - b.n);
   box.innerHTML = chaps.map(c => '<details class="chap"><summary><span>' + c.n + '. ' + esc(c.name) + '</span><span class="cn">' + c.ts.length + '</span></summary><div class="tlist">' +
     c.ts.map(btnHtml).join('') + '</div></details>').join('');
@@ -580,7 +583,7 @@ $('tsearch').addEventListener('input', e => buildIndex(e.target.value));
 $('tindex').addEventListener('click', e => {
   const b = e.target.closest('.tbtn'); if (!b) return;
   const t = byId[b.dataset.id];
-  if (t.title === 'Backgrounds') openCharacter(); else openTable(t);
+  openTable(t);
 });
 document.querySelectorAll('#genBox [data-g]').forEach(b => b.addEventListener('click', () => openGen(b.dataset.g)));
 
