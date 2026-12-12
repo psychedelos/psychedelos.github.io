@@ -1,4 +1,4 @@
-const CACHE = 'ironsworn-v21';
+const CACHE = 'ironsworn-v22';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 // cache: 'reload' skips the browser's HTTP cache, so an update can never store the previous version's files.
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); self.skipWaiting(); });

@@ -756,7 +756,7 @@ function assetCard(c, a, i) {
       <button class="btn sm ghost" data-act="assetdel" data-i="${i}">Remove</button></div>
     ${A.req ? `<p class="small muted">${inline(A.req)}</p>` : ''}
     ${Object.entries(A.opts).map(([k, o]) => o.choices
-      ? `<div class="row small">${esc(cap(o.label))}: <select data-opt="${k}" data-i="${i}">${Object.entries(o.choices).map(([ck, cl]) => `<option value="${ck}" ${a.opts[k] === ck ? 'selected' : ''}>${esc(cl)}${a.id === MASK_ID && MASK[ck] ? ` (${cap(MASK[ck][0])} / ${cap(MASK[ck][1])})` : ''}</option>`).join('')}<option value="" ${!a.opts[k] ? 'selected' : ''}>--</option></select></div>`
+      ? `<div class="row small">${esc(cap(o.label))}: <select data-opt="${k}" data-i="${i}">${Object.entries(o.choices).map(([ck, cl]) => `<option value="${ck}" ${a.opts[k] === ck ? 'selected' : ''}>${esc(cap(cl))}${a.id === MASK_ID && MASK[ck] ? ` (${cap(MASK[ck][0])} / ${cap(MASK[ck][1])})` : ''}</option>`).join('')}<option value="" ${!a.opts[k] ? 'selected' : ''}>--</option></select></div>`
       : `<div class="row small">${esc(cap(o.label))}: <input class="grow" data-opt="${k}" data-i="${i}" value="${esc(a.opts[k] || '')}"></div>`).join('')}
     ${A.abil.map((x, j) => `<div class="abil"><input type="checkbox" data-act="abil" data-i="${i}" data-j="${j}" ${a.on[j] ? 'checked' : ''}><div class="rules">${x.name ? '<b>' + esc(x.name) + ':</b> ' : ''}${md(x.text, true)}</div></div>`).join('')}
     ${Object.entries(A.ctrl).filter(([k, x]) => x.type === 'condition_meter' || x.type === 'counter' || x.type === 'clock').map(([k, x]) =>
