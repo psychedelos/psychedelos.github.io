@@ -218,6 +218,9 @@ const DATA={"moves":{"classic/moves/adventure/face_danger":{"id":"classic/moves/
 /* ================= core: state, rules helpers, dice, text ================= */
 const KEY = 'ironsworn.state.v1';
 const STATS = ['edge', 'heart', 'iron', 'shadow', 'wits'];
+// Masked: each mask material pairs a stat with the meter that pays for a 1 on the action die
+const MASK_ID = 'classic/assets/path/masked';
+const MASK = { thunderwood: ['edge', 'health'], bloodwood: ['iron', 'health'], ghostwood: ['shadow', 'spirit'], whisperwood: ['wits', 'spirit'] };
 const RANKS = ['', 'Troublesome', 'Dangerous', 'Formidable', 'Extreme', 'Epic'];
 const RANK_TICKS = [0, 12, 8, 4, 2, 1];
 const DEB = {
@@ -753,7 +756,7 @@ function assetCard(c, a, i) {
       <button class="btn sm ghost" data-act="assetdel" data-i="${i}">Remove</button></div>
     ${A.req ? `<p class="small muted">${inline(A.req)}</p>` : ''}
     ${Object.entries(A.opts).map(([k, o]) => o.choices
-      ? `<div class="row small">${esc(cap(o.label))}: <select data-opt="${k}" data-i="${i}">${Object.entries(o.choices).map(([ck, cl]) => `<option value="${ck}" ${a.opts[k] === ck ? 'selected' : ''}>${esc(cl)}</option>`).join('')}<option value="" ${!a.opts[k] ? 'selected' : ''}>--</option></select></div>`
+      ? `<div class="row small">${esc(cap(o.label))}: <select data-opt="${k}" data-i="${i}">${Object.entries(o.choices).map(([ck, cl]) => `<option value="${ck}" ${a.opts[k] === ck ? 'selected' : ''}>${esc(cl)}${a.id === MASK_ID && MASK[ck] ? ` (${cap(MASK[ck][0])} / ${cap(MASK[ck][1])})` : ''}</option>`).join('')}<option value="" ${!a.opts[k] ? 'selected' : ''}>--</option></select></div>`
       : `<div class="row small">${esc(cap(o.label))}: <input class="grow" data-opt="${k}" data-i="${i}" value="${esc(a.opts[k] || '')}"></div>`).join('')}
     ${A.abil.map((x, j) => `<div class="abil"><input type="checkbox" data-act="abil" data-i="${i}" data-j="${j}" ${a.on[j] ? 'checked' : ''}><div class="rules">${x.name ? '<b>' + esc(x.name) + ':</b> ' : ''}${md(x.text, true)}</div></div>`).join('')}
     ${Object.entries(A.ctrl).filter(([k, x]) => x.type === 'condition_meter' || x.type === 'counter' || x.type === 'clock').map(([k, x]) =>
@@ -1058,6 +1061,7 @@ function rollOptions(m, c) {
         let key = o.key, v = null;
         if (o.using === 'stat' || o.using === 'condition_meter') v = optValue(o, c);
         else if (o.using === 'asset_control') { v = a.ctrl[o.key]; key = `${nm} ${o.key}`; }
+        else if (o.using === 'asset_option' && a.id === MASK_ID && MASK[a.opts.material]) { key = MASK[a.opts.material][0]; v = c.stats[key]; }
         else if (o.using === 'asset_option' && STATS.includes(a.opts[o.key])) { key = a.opts[o.key]; v = c.stats[key]; }
         if (typeof v !== 'number') return;
         const text = `${r.text ? cap(r.text) + ' ' : ''}(${nm})`;
@@ -1069,12 +1073,16 @@ function rollOptions(m, c) {
   // asset reminders
   const rem = [];
   for (const x of S.chars) if (x.id === c.id) x.assets.forEach((a, ai) => DATA.assets[a.id].abil.forEach((ab, j) => { if (a.on[j] && ab.enh.includes(m.id)) rem.push({ a, ab, ai }); }));
+  // Masked: +1 (or +2 with the second ability) when the move uses the mask's stat; a 1 on the action die costs health/spirit
+  MV.assetBon = MV.assetBon || {};
+  c.assets.forEach((a, ai) => { if (a.id !== MASK_ID) return; const mk = MASK[a.opts.material];
+    if (a.on[0] && mk && MV.opt && !MV.opt.auto && MV.opt.key === mk[0]) rem.push({ a, ab: DATA.assets[a.id].abil[0], ai, mask: { meter: mk[1], adds: a.on[1] ? [1, 2] : [1] } });
+    else delete MV.assetBon[ai + ':mask']; });
   if (rem.length) {
-    MV.assetBon = MV.assetBon || {};
     h += `<div class="small muted" style="margin-top:6px">Your assets for this move (tap a bonus to add it when it applies):</div>`;
-    h += rem.map(r => { const key = r.ai + ':' + r.ab.text.length; const b = abilityBonus(r.ab.text); const on = MV.assetBon[key];
+    h += rem.map(r => { const key = r.mask ? r.ai + ':mask' : r.ai + ':' + r.ab.text.length; const b = r.mask ? { adds: r.mask.adds, mom: 0, strong: false } : abilityBonus(r.ab.text); const on = MV.assetBon[key];
       const nm = esc(r.a.opts.name || DATA.assets[r.a.id].name);
-      const chip = n => `<button class="chip${on && on.add === n ? ' on' : ''}" data-act="mvasset" data-key="${key}" data-add="${n}" data-mom="${b.mom}" data-strong="${b.strong ? 1 : 0}" data-name="${nm}">${'+' + (n || b.mom)}</button>`;
+      const chip = n => `<button class="chip${on && on.add === n ? ' on' : ''}" data-act="mvasset" data-key="${key}" data-add="${n}" data-mom="${b.mom}" data-strong="${b.strong ? 1 : 0}"${r.mask ? ` data-mask="${r.mask.meter}"` : ''} data-name="${nm}">${'+' + (n || b.mom)}</button>`;
       return `<div class="abil small"><span class="chips">${b ? b.adds.map(chip).join('') : '\u2022'}</span><div class="rules"><b>${nm}:</b> ${md(r.ab.text, true)}</div></div>`; }).join('');
   }
   const rar = c.assets.filter(a => a.rarity && DATA.assets[a.id].abil.some((ab, j) => a.on[j] && ab.enh.includes(m.id)));
@@ -1170,6 +1178,7 @@ function resolve() {
     if (c.flags.hitMom) { if (r.out !== 'miss') notes.push('Opportunity seized:', ...meter(c, 'mom', c.flags.hitMom)); delete c.flags.hitMom; }
   }
   for (const b of Object.values(MV.assetBon || {})) if (b.mom && (b.strong ? r.out === 'strong_hit' : r.out !== 'miss')) notes.push(`${b.name}:`, ...meter(c, 'mom', b.mom));
+  for (const b of Object.values(MV.assetBon || {})) if (b.mask && r.a === 1) notes.push(`${b.name}: a 1 on the action die,`, ...meter(c, b.mask, -b.add));
   if (r.out === 'miss' && S.settings.failure && m.key !== 'learn_from_your_failures' && m.key !== 'write_your_epilogue') {
     const n = r.type === 'progress' ? 2 : 1; c.failure = clamp(c.failure + n, 0, 40); notes.push(`Mark Your Failure: +${n} tick${n > 1 ? 's' : ''} on the failure track.`);
   }
@@ -1268,7 +1277,7 @@ function abilityBonus(t) {
 function assetAdds() { return MV ? Object.values(MV.assetBon || {}).reduce((s, b) => s + (b.add || 0), 0) : 0; }
 Object.assign(ACT, {
   mvasset: b => { MV.assetBon = MV.assetBon || {}; const k = b.dataset.key;
-    if (MV.assetBon[k] && MV.assetBon[k].add === +b.dataset.add) delete MV.assetBon[k]; else MV.assetBon[k] = { add: +b.dataset.add, mom: +b.dataset.mom, strong: b.dataset.strong === '1', name: b.dataset.name };
+    if (MV.assetBon[k] && MV.assetBon[k].add === +b.dataset.add) delete MV.assetBon[k]; else MV.assetBon[k] = { add: +b.dataset.add, mom: +b.dataset.mom, strong: b.dataset.strong === '1', name: b.dataset.name, mask: b.dataset.mask || null };
     render(); },
   mvback: () => goBack(MV.prev || null),
   mvdone: () => goBack(null),
