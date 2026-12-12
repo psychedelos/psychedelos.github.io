@@ -186,6 +186,9 @@ details.region > summary b::before { content:'\25B8\00a0'; color:var(--muted); }
 details.region[open] > summary b::before { content:'\25BE\00a0'; }
 details.region > .rules { margin-top:8px; }
 .abil > .chips { display:flex; flex-direction:column; gap:6px; }
+/* hide scrollbars (iOS may still show its own indicator on the main page) */
+html, body { scrollbar-width:none; }
+::-webkit-scrollbar { display:none; width:0; height:0; background:transparent; }
 
 </style>
 </head>
