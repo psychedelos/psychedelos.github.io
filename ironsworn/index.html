@@ -185,6 +185,7 @@ details.region > summary::-webkit-details-marker { display:none; }
 details.region > summary b::before { content:'\25B8\00a0'; color:var(--muted); }
 details.region[open] > summary b::before { content:'\25BE\00a0'; }
 details.region > .rules { margin-top:8px; }
+.abil > .chips { display:flex; flex-direction:column; gap:6px; }
 
 </style>
 </head>
@@ -1060,7 +1061,8 @@ function rollOptions(m, c) {
     h += `<div class="small muted" style="margin-top:6px">Your assets for this move (tap a bonus to add it when it applies):</div>`;
     h += rem.map(r => { const key = r.ai + ':' + r.ab.text.length; const b = abilityBonus(r.ab.text); const on = MV.assetBon[key];
       const nm = esc(r.a.opts.name || DATA.assets[r.a.id].name);
-      return `<div class="abil small"><span>${b ? `<button class="chip${on ? ' on' : ''}" data-act="mvasset" data-key="${key}" data-add="${b.add}" data-mom="${b.mom}" data-strong="${b.strong ? 1 : 0}" data-name="${nm}">${b.add ? '+' + b.add : ''}${b.add && b.mom ? ' / ' : ''}${b.mom ? '+' + b.mom + ' mom' : ''}</button>` : '\u2022'}</span><div class="rules"><b>${nm}:</b> ${md(r.ab.text, true)}</div></div>`; }).join('');
+      const chip = n => `<button class="chip${on && on.add === n ? ' on' : ''}" data-act="mvasset" data-key="${key}" data-add="${n}" data-mom="${b.mom}" data-strong="${b.strong ? 1 : 0}" data-name="${nm}">${n ? '+' + n : ''}${n && b.mom ? ' / ' : ''}${b.mom ? '+' + b.mom + ' mom' : ''}</button>`;
+      return `<div class="abil small"><span class="chips">${b ? b.adds.map(chip).join('') : '\u2022'}</span><div class="rules"><b>${nm}:</b> ${md(r.ab.text, true)}</div></div>`; }).join('');
   }
   const rar = c.assets.filter(a => a.rarity && DATA.assets[a.id].abil.some((ab, j) => a.on[j] && ab.enh.includes(m.id)));
   if (rar.length || c.assets.some(a => a.rarity)) h += `<label class="ck small"><input type="checkbox" data-ctx="rarity" ${MV.ctx.rarity ? 'checked' : ''}>Aided by a rarity (Wield a Rarity: roll the rarity die)</label>`;
@@ -1243,14 +1245,17 @@ function follow(f) {
 }
 
 function abilityBonus(t) {
-  const a = t.match(/add \+(\d)/i), m = t.match(/take \+(\d) momentum on a (strong )?hit/i);
-  if (!a && !m) return null;
-  return { add: a ? +a[1] : 0, mom: m ? +m[1] : 0, strong: !!(m && m[2]) };
+  // Every "add +N" the ability offers for this roll (one-time follow-up bonuses excluded), plus its momentum on a hit.
+  const adds = [...new Set([...t.matchAll(/add \+(\d)(?! \(one time only\))/gi)].map(x => +x[1]))];
+  const m = t.match(/take \+(\d) momentum on a (strong )?hit/i) || t.match(/On a (strong )?hit,[^.]*take \+(\d) momentum/i);
+  const mom = m ? +(m[1] && /\d/.test(m[1]) ? m[1] : m[2]) : 0, strong = !!(m && /strong/i.test(m[0]));
+  if (!adds.length && !mom) return null;
+  return { adds: adds.length ? adds : [0], add: adds[0] || 0, mom, strong };
 }
 function assetAdds() { return MV ? Object.values(MV.assetBon || {}).reduce((s, b) => s + (b.add || 0), 0) : 0; }
 Object.assign(ACT, {
   mvasset: b => { MV.assetBon = MV.assetBon || {}; const k = b.dataset.key;
-    if (MV.assetBon[k]) delete MV.assetBon[k]; else MV.assetBon[k] = { add: +b.dataset.add, mom: +b.dataset.mom, strong: b.dataset.strong === '1', name: b.dataset.name };
+    if (MV.assetBon[k] && MV.assetBon[k].add === +b.dataset.add) delete MV.assetBon[k]; else MV.assetBon[k] = { add: +b.dataset.add, mom: +b.dataset.mom, strong: b.dataset.strong === '1', name: b.dataset.name };
     render(); },
   mvback: () => goBack(MV.prev || null),
   mvdone: () => goBack(null),
