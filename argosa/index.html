@@ -139,6 +139,7 @@
     <button data-t="bones">Bones</button>
     <button data-t="signs">Signs</button>
     <button data-t="tables">Tables</button>
+    <button data-t="party">Party</button>
   </div>
 
   <!-- ============ DICE ============ -->
@@ -301,6 +302,33 @@
   .cweps { display:grid; gap:6px; margin:4px 0 8px; }
   .cwep { line-height:1.4; }
   .cwep > span { margin-left:6px; white-space:nowrap; }
+  #p-party { width:100%; max-width:760px; }
+  .chipbtn.on { background:#3a2c20; border-color:var(--accent); }
+  .chipbtn.danger { border-color:#6b2a24; color:#e3a08f; }
+  .ptrk { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; margin:10px 0; }
+  .pst { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:6px 8px; text-align:center; }
+  .pst small { display:block; color:var(--muted); font-size:.72rem; margin-bottom:4px; }
+  .stepper { display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+  .stepper button { background:transparent; color:var(--fg); border:0; font:inherit; font-size:1.15rem; width:40px; height:38px; cursor:pointer; }
+  .stepper span { min-width:48px; text-align:center; font-size:1.15rem; font-variant-numeric:tabular-nums; }
+  .stepper span i { font-style:normal; color:var(--muted); font-size:.8rem; }
+  .proll, .psr, .pwarn { background:var(--panel); border:1px solid var(--accent); border-radius:10px; padding:8px 10px; margin:10px 0; line-height:1.45; }
+  .pwarn { border-color:#8a3a2c; }
+  .pattrs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+  .pattr { background:var(--panel); border:1px solid var(--line); border-radius:10px; color:var(--fg); font:inherit; padding:6px 4px; cursor:pointer; display:flex; flex-direction:column; align-items:center; }
+  .pattr small { color:var(--muted); font-size:.7rem; } .pattr b { font-size:1.2rem; font-weight:normal; } .pattr span { color:var(--accent); font-size:.8rem; } .pattr i { font-style:normal; color:var(--muted); font-size:.7rem; }
+  .psec { margin:8px 0 12px; } .psech { color:var(--muted); font-size:.85rem; margin:4px 0; } .over { color:#e3a08f; font-weight:normal; }
+  .pitem { border:1px solid var(--line); border-radius:10px; margin-bottom:6px; background:var(--panel); }
+  .pitem.empty .pin { opacity:.55; } .pitem.open { border-color:var(--accent); }
+  .pin { display:block; width:100%; text-align:left; background:transparent; border:0; color:var(--fg); font:inherit; padding:9px 10px; cursor:pointer; }
+  .pin .hint { margin:0 0 0 6px; }
+  .pacts { display:flex; flex-wrap:wrap; gap:6px; padding:0 10px 10px; }
+  .pcoins { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:8px 0; }
+  .pcoins input { width:7em; background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:10px; font:inherit; font-size:16px; padding:8px; }
+  .padd { margin:8px 0; } .padd .csel { width:100%; box-sizing:border-box; } .plist { max-height:50vh; overflow:auto; margin:8px 0; border:1px solid var(--line); border-radius:10px; }
+  .plist .pin { border-bottom:1px solid var(--line); }
+  .pnotes { width:100%; box-sizing:border-box; background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:10px; font:inherit; font-size:16px; padding:8px; }
+  .ptoast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom, 0px) + 18px); background:#2a211b; border:1px solid var(--accent); color:var(--fg); border-radius:999px; padding:8px 16px; z-index:40; }
   .pgattrs { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin:6px 0; }
   .pgtext { line-height:1.5; }
   .pgimg { width:100%; height:auto; border-radius:8px; margin-top:8px; border:1px solid var(--line); }
@@ -330,6 +358,10 @@
   </div>
   <div id="tindex"></div>
   <div class="tlog" id="tlogBox" hidden><h2>Past rolls</h2><ol id="tlog" reversed></ol></div>
+</section>
+<section class="panel" id="p-party" hidden>
+  <div id="partyBody"></div>
+  <div class="ptoast" id="ptoast" hidden></div>
 </section>
 
 <div class="sheet" id="sheet">
@@ -1035,7 +1067,7 @@ function derived(c) {
     luck: 11 + (c.race === 'Halfling' ? 1 : 0) + (c.traitLucky ? 1 : 0), rerolls: humanPerks(c) ? 2 : 1,
     init: Math.floor((cur('Dex') + cur('Int')) / 2), hp: cur('Con') + c.level * C.hp,
     death: Math.max(10, 10 + Math.max(M('Con'), M('Will'))),
-    ac: 10 + C.armour + (gearOf(c).shieldOff ? 0 : C.shield) + M('Dex') + (c.race === 'Halfling' ? 1 : 0),
+    ac: c.play ? acFromGear(c) : 10 + C.armour + (gearOf(c).shieldOff ? 0 : C.shield) + M('Dex') + (c.race === 'Halfling' ? 1 : 0),
     melee: C.ab + (c.cls === 'Monk' ? Math.max(M('Str'), M('Dex')) : M('Str')), ranged: C.ab + M('Perc'),
     battle: Math.max(5, Math.floor(cur('Str') / 2)), pack: Math.max(5, Math.ceil(cur('Str') / 2)), lang: M('Int')
   };
@@ -1059,6 +1091,7 @@ function charHtml() {
   h += '<div class="ctrls"><span class="hint">Race</span><div class="seg"><button data-rmode="0" class="' + (RACEMODE.humansOnly ? '' : 'on') + '">Roll d12</button><button data-rmode="1" class="' + (RACEMODE.humansOnly ? 'on' : '') + '">Humans only</button></div>' +
     (c.race === 'Human' && !c.traitTeen ? '<span class="hint">Age</span><div class="seg"><button data-old="0" class="' + (isElderly(c) ? '' : 'on') + '"' + (c.traitElderly ? ' disabled' : '') + '>Average</button><button data-old="1" class="' + (isElderly(c) ? 'on' : '') + '"' + (c.traitElderly ? ' disabled' : '') + '>Elderly</button></div>' +
       (c.traitElderly ? '<span class="hint">rolled as a trait</span>' : '') : '') + '</div>';
+  h += '<div class="ctrls"><button class="go" data-act="savechar">Save to party</button><span class="hint">keeps this character on the Party tab to play from</span></div>';
   h += '<div class="ctrls" id="cexport"><button class="chipbtn" data-sheet="classic">Export Classic sheet</button><button class="chipbtn" data-sheet="simple">Export Simple sheet</button></div><div class="cnote" id="cexportMsg"></div>';
   h += '<div class="cname">' + esc(c.name) + '</div><div class="hint">' + esc(c.culture) + ' name &middot; ' + esc(c.sex) + (c.race !== 'Human' ? ' (the Names table holds human names)' : '') + '</div><div class="cline"><b>' + esc(c.race) + '</b>' + (c.humansOnly ? '' : ' (d12: ' + c.raceRoll + ')') + ' &middot; <b>' + esc(c.cls) +
     '</b> &middot; Level 1 &middot; Age <b>' + ageOf(c) + '</b></div>';
@@ -1087,14 +1120,14 @@ function charHtml() {
   if (wrows.length) h += '<div class="chead"><span>Weapons</span></div><div class="cweps">' + wrows.map(w => '<div class="cwep"><b>' + esc(w.label) + '</b> <span>' + esc(w.rng) + '</span> <span>Hit ' + esc(w.hit) +
     '</span> <span>Dmg ' + esc(w.dmg) + '</span> <span>Crit ' + esc(w.crit) + '</span><div class="hint">Nat 19: ' + esc(w.nat19) + (w.props ? '. ' + esc(w.props) : '') + '</div></div>').join('') + '</div>';
   if (RACE_TRAITS[c.race]) h += '<div class="chead"><span>' + esc(c.race) + ' traits</span><span class="hint">Races p.' + pageOf(RACE_HEAD[c.race], 'races') + '</span></div><ul class="clist">' + RACE_TRAITS[c.race].map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
-  // slots (Encumbrance p.55): weapons, shield and quiver are battle gear, armour is worn, the rest is pack gear (with the torch, bedroll, rations and tinderbox)
-  const isWorn = g => /armour|chain|leather|hide/i.test(g) && /AC/.test(g), isBattle = g => !!weaponOf(g.split(/ or /i)[0]) || /shield|quiver/i.test(g);
-  const allG = G.gear.concat([c.bg.item]);
-  const bUsed = allG.filter(isBattle).reduce((n, g) => n + slotsOf(g), 0), pUsed = 4 + allG.filter(g => !isBattle(g) && !isWorn(g)).reduce((n, g) => n + slotsOf(g), 0);
-  const sl = g => isWorn(g) ? ' <span class="hint">worn</span>' : ' <span class="hint">' + slotsOf(g) + (slotsOf(g) > 1 ? ' slots' : ' slot') + (isBattle(g) ? ', battle' : ', pack') + '</span>';
-  h += '<div class="chead"><span>Gear</span><span class="hint">battle ' + bUsed + '/' + battle + ' &middot; pack ' + pUsed + '/' + pack + ' slots</span></div><ul class="clist">' +
-    G.gear.map(g => { const n = halfNote(c, weaponOf(g.split(/ or /i)[0])); return '<li>' + esc(g) + sl(g) + (n ? ' <span class="hint">-- ' + n + '</span>' : '') + '</li>'; }).join('') +
-    '<li>' + esc(c.bg.item) + ' (background)' + sl(c.bg.item) + '</li><li>Torch, bedroll, rations (5 days), tinderbox <span class="hint">4 slots, pack</span></li><li>10 sp</li></ul>';
+  // starting gear laid out by the same rules as a saved character (Encumbrance p.55): ready weapons in Battle Gear, armour worn,
+  // the free kit and the rest in the Pack (Battle Gear takes the overflow), very small items in one misc slot
+  const SP = startPlay(c), SU = slotUse({ play: SP }), hn = i => { const n = halfNote(c, weaponOf(i.n.split(/ or /i)[0])); return n ? ' <span class="hint">-- ' + n + '</span>' : ''; };
+  const gl = p => SP.inv.filter(i => i.place === p).map(i => '<li>' + esc(itemLabel(i)) + ' <span class="hint">' + (p === 'worn' ? 'worn' : SU.cost(i) + (SU.cost(i) > 1 ? ' slots' : ' slot')) + '</span>' + hn(i) + '</li>').join('') +
+    (SP.miscPlace === p ? '<li>Misc bundle: ' + esc(miscLine({ play: SP })) + ' <span class="hint">1 slot</span></li>' : '');
+  h += '<div class="chead"><span>Gear</span><span class="hint">battle ' + SU.battle + '/' + battle + ' &middot; pack ' + SU.pack + '/' + pack + ' slots</span></div>' +
+    '<div class="psech">Battle Gear</div><ul class="clist">' + gl('battle') + '</ul><div class="psech">Pack Gear</div><ul class="clist">' + gl('pack') + '</ul><div class="psech">Worn</div><ul class="clist">' + gl('worn') + '</ul>' +
+    '<div class="cnote">' + esc(c.bg.item) + ' is from the background. Save the character to the party to move, add or use gear.</div>';
   h += '<div class="chead"><span>Character</span></div><ul class="clist"><li><b>Personality:</b> ' + esc(c.personality) + '</li><li><b>Trait:</b> ' + c.trait.c.join(' ') + '</li>' + (c.disease ? '<li><b>Disease:</b> ' + esc(c.disease) + ' (Diseases, p.130)</li>' : '') + '</ul>';
   h += '<div class="chead"><span>Party Bond</span></div><div class="rcard"><div class="rhead"><span>Party Bonds &middot; ' + esc(c.bond.label) + '</span><span class="rv">' + c.bond.r.k + '</span></div>' + rowHtml(T('Party Bonds'), c.bond.r) + '</div>';
   if (c.manual.length) h += '<div class="chead"><span>Your changes</span></div><ul class="clist">' + c.manual.map(m =>
@@ -1275,21 +1308,12 @@ function sheetData(c, kind) {
   f.Text12 = String(ageOf(c)); f.Text13 = String(c.level); f.Text14 = '0'; f.Text15 = '10';
   const rows = { Str: 16, Dex: 20, Con: 24, Int: 28, Perc: 32, Will: 36, Cha: 40 };
   for (const a of ATTR) { const n = rows[a], v = cur(a), g = GSTF(v); f['Text' + n] = String(v); f['Text' + (n + 1)] = sgn0(M(a)); f['Text' + (n + 2)] = String(g[0]); f['Text' + (n + 3)] = String(g[1]); }
-  const G = gearOf(c), items = G.gear.concat([c.bg.item]);
+  const G = gearOf(c), GS = gearForSheet(c), items = GS.weapons;
   const gi = GSTF(D.init); f.Text44 = initText(c, D.init, items); f.Text45 = sgn0(modOf(D.init)); f.Text46 = String(gi[0]); f.Text47 = String(gi[1]);
   f.Text48 = String(D.ac); f.Text49 = String(D.hp); f.Text50 = String(D.hp);
   f.Text51 = String(D.luck); f.Text52 = String(D.luck); f.Text53 = String(D.rerolls); f.Text54 = String(D.rerolls);
   f.Text55 = D.death + (c.race === 'Half-Skorn' ? '+2' : ''); f.Text56 = '1';   // Death: roll-under; the half-skorn +2 doesn't stack with healing magic
-  // gear: weapons and shield are battle gear, armour is worn, the rest goes in the pack
-  const weapons = [], battle = [], worn = [], pack = [];
-  for (const it of items) {
-    const w = weaponOf(it.split(' or ')[0]);
-    if (w) { weapons.push([it.split(' or ')[0].replace(/\s*\(.*?\)/, ''), w]); battle.push(it.split(' or ')[0]); }
-    else if (/shield/i.test(it)) battle.push(it);
-    else if (/armour|chain|leather|hide/i.test(it) && /AC/.test(it)) worn.push(it);
-    else if (/quiver/i.test(it)) battle.push(it);
-    else pack.push(it);
-  }
+  // gear: from the inventory (a saved character's, or the starting gear laid out by the same rules)
   const wr = [[57, 58, 59, 60, 61, 62, 63], [64, 65, 66, 67, 68, 69, 70], [71, 72, 73, 74, 75, 76, 77], [78, 79, 80, 81, 82, 83, 84], [85, 86, 87, 88, 89, 90, 91]];
   weaponRows(c, items).slice(0, 5).forEach((w, i) => {
     const r = wr[i];
@@ -1315,20 +1339,24 @@ function sheetData(c, kind) {
   const spill = sk.slice(17);   // race traits that don't fit go to the notes
   f.Text109 = String(D.battle); f.Text120 = String(D.pack);
   const bSlots = kind === 'classic' ? [110, 111, 112, 113, 114, 115, 116, 117, 118, 119] : [110, 111, 112, 113, 114];
-  battle.forEach((it, i) => { if (bSlots[i]) f['Text' + bSlots[i]] = slotLabel(it); });
-  const pSlots = kind === 'classic' ? [124, 125, 126, 127, 128, 129, 130] : [124, 125, 131, 132, 133];
-  pack.forEach((it, i) => { if (pSlots[i]) f['Text' + pSlots[i]] = slotLabel(it); });
-  worn.forEach((it, i) => { const sl = [134, 135, 136][i]; if (sl) f['Text' + sl] = it; });
+  const pSlots = kind === 'classic' ? [121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131] : [121, 122, 123, 124, 125, 131, 132, 133];
+  [121, 122, 123, 131].forEach(n => { f['Text' + n] = ''; });   // the sheets' pre-filled kit lines are rewritten from the inventory
+  GS.battle.forEach((t, i) => { if (bSlots[i]) f['Text' + bSlots[i]] = t; });
+  GS.pack.forEach((t, i) => { if (pSlots[i]) f['Text' + pSlots[i]] = t; });
+  const gearSpill = GS.battle.slice(bSlots.length).concat(GS.pack.slice(pSlots.length)).map(t => 'Also carried: ' + t);
+  GS.worn.forEach((it, i) => { const sl = [134, 135, 136][i]; if (sl) f['Text' + sl] = it; });
+  f.Text151 = GS.pl.coins + ' silver';
+  if (c.play) { f.Text50 = String(c.play.hp); f.Text52 = String(c.play.luck); f.Text54 = String(c.play.rerolls); f.Text14 = String(c.play.xp); }
   // notes: party bond in full, adjustments
-  const notes = ['Party bond: ' + bond].concat(spill, G.notes, c.manual.map(m => m.type === 'adj' ? 'Changed ' + m.a + ' ' + sgn(m.d) + ' (' + m.from + ' to ' + m.to + ')'
+  const notes = ['Party bond: ' + bond].concat(spill, gearSpill, G.notes, c.manual.map(m => m.type === 'adj' ? 'Changed ' + m.a + ' ' + sgn(m.d) + ' (' + m.from + ' to ' + m.to + ')'
       : m.type === 'swap' ? 'Swapped ' + m.a + ' and ' + m.b : m.type === 'age' ? 'Age set to ' + (m.old ? 'elderly' : 'average')
-      : 'Class changed ' + m.from + ' to ' + m.to), c.notes, ageNotes(c));
+      : 'Class changed ' + m.from + ' to ' + m.to), c.notes, ageNotes(c), c.play && c.play.notes ? c.play.notes.split(/\n+/) : []);
   const nf = [140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150];
   return { f, notes, nf };
 }
 const EXP = { lib: null, pdf: {}, ready: {} };
 function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
-async function exportSheet(kind) {
+async function exportSheet(kind, ch = CH) {
   if (!window.PDFLib) { await loadScript('lib/pdf-lib.min.js'); await loadScript('lib/fontkit.umd.min.js'); }
   const { PDFDocument, PDFName, PDFDict, decodePDFRawStream } = window.PDFLib;
   const bytes = await fetch('sheets/' + kind + '.pdf').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); });
@@ -1344,7 +1372,7 @@ async function exportSheet(kind) {
     return (fonts[key] = await doc.embedFont(decodePDFRawStream(fd.lookup(PDFName.of('FontFile2'))).decode(), { subset: true }));
   };
   const form = doc.getForm();
-  const { f, notes, nf } = sheetData(CH, kind);
+  const { f, notes, nf } = sheetData(ch, kind);
   const fit = async (name, text, minSize, force) => {
     let fld; try { fld = form.getTextField(name); } catch (e) { return ''; }
     const wd = fld.acroField.getWidgets()[0], w = wd.getRectangle(), room = Math.abs(w.width) - 4;
@@ -1375,14 +1403,15 @@ async function exportSheet(kind) {
   let ni = 0;
   for (const n of notes) { let r = n; while (r && ni < nf.length) r = await fit('Text' + nf[ni++], r, 8, 8); }   // notes: one even size, wrapped line to line
   const out = await doc.save({ updateFieldAppearances: false });   // ours are already drawn; fields stay fillable
-  const name = (CH.name || 'Character').replace(/[^\w' -]/g, '') + ' - ToA ' + (kind === 'classic' ? 'Classic' : 'Simple') + '.pdf';
+  const name = (ch.name || 'Character').replace(/[^\w' -]/g, '') + ' - ToA ' + (kind === 'classic' ? 'Classic' : 'Simple') + '.pdf';
   return new File([out], name, { type: 'application/pdf' });
 }
-$('sbody').addEventListener('click', async e => {
-  const b = e.target.closest('[data-sheet]'); if (!b || !CH) return;
-  const msg = $('cexportMsg'), kind = b.dataset.sheet;
-  if (b.classList.contains('ready') && EXP.ready[kind]) {   // second tap: hand the finished file to the share sheet / download
-    const file = EXP.ready[kind];
+// export a sheet: first tap fills it, second tap hands it to the share sheet / download (keeps the tap a user gesture)
+async function exportFrom(b, ch, row, msg) {
+  if (!b || !ch) return;
+  const kind = b.dataset.sheet || b.dataset.psheet, key = kind + ':' + (ch.id || 'gen');
+  if (b.classList.contains('ready') && EXP.ready[key]) {
+    const file = EXP.ready[key];
     try {
       if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: file.name }); msg.textContent = 'Shared ' + file.name + '.'; return; }
     } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -1391,15 +1420,299 @@ $('sbody').addEventListener('click', async e => {
   }
   msg.textContent = 'Filling the ' + kind + ' sheet...';
   try {
-    EXP.ready[kind] = await exportSheet(kind);
-    $('cexport').querySelectorAll('[data-sheet]').forEach(x => { x.classList.remove('ready'); x.textContent = 'Export ' + (x.dataset.sheet === 'classic' ? 'Classic' : 'Simple') + ' sheet'; });
+    EXP.ready[key] = await exportSheet(kind, ch);
+    row.querySelectorAll('[data-sheet], [data-psheet]').forEach(x => { x.classList.remove('ready'); x.textContent = 'Export ' + ((x.dataset.sheet || x.dataset.psheet) === 'classic' ? 'Classic' : 'Simple') + ' sheet'; });
     b.classList.add('ready'); b.textContent = 'Save ' + (kind === 'classic' ? 'Classic' : 'Simple') + ' PDF';
     msg.textContent = 'Ready: tap "Save" to share or save it (Save to Files). The fields stay editable.';
   } catch (err) {
     console.error('sheet export failed', err);
     msg.textContent = 'Couldn\'t make the sheet. Open the app once with a connection so it can keep the sheets for offline use, then try again.';
   }
+}
+$('sbody').addEventListener('click', e => {
+  const sv = e.target.closest('[data-act="savechar"]');
+  if (sv && CH) { savePartyChar(CH); closeSheet(); showTab('party'); try { history.replaceState(null, '', '#party'); } catch (er) {} return; }
+  const b = e.target.closest('[data-sheet]'); if (b && CH) exportFrom(b, CH, $('cexport'), $('cexportMsg'));
 });
+
+// =================== PARTY: saved characters, the live sheet, gear ===================
+// Inserted into the tables script (build.py), so it shares the character builder's rules and data.
+const GEARCAT = [{"n":"Arrows (20*)","g":"Common","cost":"1d3 sp"},{"n":"Bedroll","g":"Common","cost":"1d3 sp"},{"n":"Bell, Steel (5)","g":"Common","cost":"1d3 sp"},{"n":"Block & Tackle","g":"Common","cost":"1d3 sp"},{"n":"Candles (5)","g":"Common","cost":"1d3 sp"},{"n":"Canvas, large","g":"Common","cost":"1d3 sp"},{"n":"Chain 10 ft","g":"Common","cost":"1d3 sp"},{"n":"Chalk (5 sticks)","g":"Common","cost":"1d3 sp"},{"n":"Chest, small","g":"Common","cost":"1d3 sp"},{"n":"Clothes","g":"Common","cost":"1d3 sp"},{"n":"Crowbar","g":"Common","cost":"1d3 sp"},{"n":"Grappling Hook","g":"Common","cost":"1d3 sp"},{"n":"Hammer","g":"Common","cost":"1d3 sp"},{"n":"Ink, 1 oz","g":"Common","cost":"1d3 sp"},{"n":"Ladder, 10 ft","g":"Common","cost":"1d3 sp"},{"n":"Lamp","g":"Common","cost":"1d3 sp"},{"n":"Lantern, hooded","g":"Common","cost":"1d3 sp"},{"n":"Lantern, bullseye","g":"Common","cost":"1d3 sp"},{"n":"Mirror, small","g":"Common","cost":"1d3 sp"},{"n":"Oil Flask","g":"Common","cost":"1d3 sp"},{"n":"Parchment (5)","g":"Common","cost":"1d3 sp"},{"n":"Pickaxe","g":"Common","cost":"1d3 sp"},{"n":"Pole, 10 ft","g":"Common","cost":"1d3 sp"},{"n":"Pot, Bowl","g":"Common","cost":"1d3 sp"},{"n":"Rations inc water (5)","g":"Common","cost":"1d3 sp"},{"n":"Rope, 60 ft","g":"Common","cost":"1d3 sp"},{"n":"Sealing Wax","g":"Common","cost":"1d3 sp"},{"n":"Shovel","g":"Common","cost":"1d3 sp"},{"n":"Signal Whistle","g":"Common","cost":"1d3 sp"},{"n":"Spices","g":"Common","cost":"1d3 sp"},{"n":"Spikes, Iron (5)","g":"Common","cost":"1d3 sp"},{"n":"Tent, two person","g":"Common","cost":"1d3 sp"},{"n":"Tobacco (5)","g":"Common","cost":"1d3 sp"},{"n":"Tool","g":"Common","cost":"1d3 sp"},{"n":"Torches (5)","g":"Common","cost":"1d3 sp"},{"n":"Wineskin (5)","g":"Common","cost":"1d3 sp"},{"n":"Boot blade","note":"hidden","g":"Uncommon","cost":"3d10 sp"},{"n":"Caltrops","note":"Melee area, Dex check or reduce speed until spend action tending to feet","g":"Uncommon","cost":"3d10 sp"},{"n":"Clothes with secret pockets","note":"","g":"Uncommon","cost":"3d10 sp"},{"n":"Disguise Kit","note":"clothes, dye, etc","g":"Uncommon","cost":"3d10 sp"},{"n":"Holy Symbol","note":"wood, silver","g":"Uncommon","cost":"3d10 sp"},{"n":"Holy Water (1)","note":"","g":"Uncommon","cost":"3d10 sp"},{"n":"Hunting Trap","note":"","g":"Uncommon","cost":"3d10 sp"},{"n":"Padlock","note":"avg quality","g":"Uncommon","cost":"3d10 sp"},{"n":"Manacles","note":"","g":"Uncommon","cost":"3d10 sp"},{"n":"Instrument","note":"","g":"Uncommon","cost":"3d10 sp"},{"n":"Pommel Blade","note":"spring","g":"Uncommon","cost":"3d10 sp"},{"n":"Secret Sheath","note":"","g":"Uncommon","cost":"3d10 sp"},{"n":"Signet Ring","note":"","g":"Uncommon","cost":"3d10 sp"},{"n":"Acid","note":"","g":"Rare","cost":"5d10+50 sp"},{"n":"Antitoxin","note":"","g":"Rare","cost":"5d10+50 sp"},{"n":"Fire Pot","note":"","g":"Rare","cost":"5d10+50 sp"},{"n":"Healer's Kit","note":"","g":"Rare","cost":"5d10+50 sp"},{"n":"Hook Hand","note":"","g":"Rare","cost":"5d10+50 sp"},{"n":"Magnifying Glass","note":"","g":"Rare","cost":"5d10+50 sp"},{"n":"Spyglass","note":"","g":"Rare","cost":"5d10+50 sp"},{"n":"Peg Leg","note":"","g":"Rare","cost":"5d10+50 sp"},{"n":"Poison","note":"","g":"Rare","cost":"5d10+50 sp"},{"n":"Poppy Milk","note":"","g":"Rare","cost":"5d10+50 sp"},{"n":"Poisoner's Ring","note":"","g":"Rare","cost":"5d10+50 sp"},{"n":"Thieves' Tools","note":"","g":"Rare","cost":"5d10+50 sp"},{"n":"Smelling Salts","note":"","g":"Rare","cost":"5d10+50 sp"},{"n":"Tripwires","note":"","g":"Rare","cost":"5d10+50 sp"},{"n":"Trollblood Ointment","note":"","g":"Rare","cost":"5d10+50 sp"},{"n":"Yellow Lotus Powder","note":"","g":"Rare","cost":"5d10+50 sp"}];
+const PKEY = 'argosa.party.v1';
+const ROWREF = new Map(); TABLES.forEach(t => t.rows.forEach((r, i) => ROWREF.set(r, [t.id, i])));
+const TABREF = new Map(TABLES.map(t => [t, t.id]));
+// characters hold table rows (trait, bond, rolled abilities): saved as references, restored from the tables
+const serChar = c => JSON.stringify(c, (k, v) => (v && typeof v === 'object' && !Array.isArray(v))
+  ? (ROWREF.has(v) ? { __row: ROWREF.get(v) } : TABREF.has(v) ? { __tab: TABREF.get(v) } : v) : v);
+const deChar = s => JSON.parse(s, (k, v) => (v && typeof v === 'object' && !Array.isArray(v))
+  ? (v.__row ? (((byId[v.__row[0]] || {}).rows || [])[v.__row[1]] || { k: '', c: ['?'] }) : v.__tab ? (byId[v.__tab] || null) : v) : v);
+let PARTY = { cur: null, chars: [] };
+try { const raw = localStorage.getItem(PKEY); if (raw) { const o = JSON.parse(raw); PARTY = { cur: o.cur, chars: (o.chars || []).map(x => deChar(JSON.stringify(x))) }; } } catch (e) { PARTY = { cur: null, chars: [] }; }
+const UNDO = [];
+const partyJSON = () => JSON.stringify({ v: 1, cur: PARTY.cur, chars: PARTY.chars.map(c => JSON.parse(serChar(c))) });
+function psave() { try { localStorage.setItem(PKEY, partyJSON()); } catch (e) { ptoast('Could not save on this device'); } }
+function pchange(fn) { UNDO.push(partyJSON()); if (UNDO.length > 40) UNDO.shift(); fn(); psave(); drawParty(); }
+const PC = () => PARTY.chars.find(c => c.id === PARTY.cur) || null;
+let ptoastT;
+function ptoast(m) { const t = $('ptoast'); t.textContent = m; t.hidden = false; clearTimeout(ptoastT); ptoastT = setTimeout(() => (t.hidden = true), 2600); }
+
+// ---------- gear (Encumbrance p.55) ----------
+// very small items share one Misc slot (GM's option; on, as on the pregens); bundles of five take one slot
+const SMALL = /tinderbox|holy symbol|chalk|candle|bandage|vial|acid|antitoxin|holy water|poison(?!er)|poppy|smelling salts|lotus|\bgem|signet ring|whistle|sealing wax|\bink\b/i;
+const USES = { "healer's kit": 2, 'smelling salts': 2 };   // the book's "comes with two uses / doses"
+let GID = Date.now();
+function mkItem(name, place) {
+  let n = String(name).replace(/\s*\(if desired\)/i, '').trim(), qty = null, max = null, unit = '';
+  const b = n.match(/^(.*?)\s*\((\d+)(?:\s+[a-z]+)?\)$/i);
+  if (b && !/\d+d\d+/.test(n) && +b[2] > 1 && !/arrows|bolts/i.test(b[1])) { n = b[1].replace(/\s+inc water$/i, ''); qty = max = +b[2]; }
+  const u = USES[n.toLowerCase()]; if (u) { qty = max = u; unit = 'uses'; }
+  return { id: ++GID, n, slots: slotsOf(n), place, qty, max, unit };
+}
+const isArmour = n => /\(\+\d AC\*?\)/.test(n) && !/shield/i.test(n) || /^(light|medium|heavy) armour/i.test(n);
+const isBattleItem = n => !!weaponOf(n.split(/ or /i)[0]) || /shield|quiver|arrows|bolts/i.test(n);
+const placeFor = n => isArmour(n) ? 'worn' : isBattleItem(n) ? 'battle' : SMALL.test(n) ? 'misc' : 'pack';
+function slotUse(c) {
+  const pl = c.play, inv = pl.inv;
+  const misc = inv.some(i => i.place === 'misc') || (pl.coins > 0 && pl.coins <= 20);
+  const sacks = pl.coins > 20 ? Math.ceil(pl.coins / 200) : 0;
+  const cost = i => (i.max && i.unit !== 'uses' && !i.qty) ? 0 : i.slots;   // an empty bundle frees its slot
+  const cnt = p => inv.filter(i => i.place === p).reduce((s, i) => s + cost(i), 0) + (misc && pl.miscPlace === p ? 1 : 0) + (pl.coinPlace === p ? sacks : 0);
+  return { battle: cnt('battle'), pack: cnt('pack'), misc, sacks, cost };
+}
+// starting gear (step 11): weapons, shield and quiver ready in Battle Gear, armour worn, the free kit and the rest in the
+// Pack; when the Pack is full the rest goes to Battle Gear (the book's example: "vials on belt")
+function startPlay(c) {
+  const D = derived(c), kit = [mkItem('Torch', 'pack'), mkItem('Bedroll', 'pack'), mkItem('Rations (5)', 'pack'), mkItem('Tinderbox', 'misc')];
+  const cls = gearOf(c).gear.map(g => g.split(/ or /i)[0]).concat([c.bg.item]).filter(Boolean).map(g => mkItem(g, placeFor(g)));
+  const pl = { hp: D.hp, luck: D.luck, rerolls: D.rerolls, uses: usesOf(c), xp: 0, shield: false, notes: '', coins: 10, miscPlace: 'pack', coinPlace: 'pack',
+    inv: cls.filter(i => i.place === 'battle').concat(kit, cls.filter(i => i.place !== 'battle')) };
+  const tmp = { play: pl };
+  for (let k = pl.inv.length - 1; k >= 0 && slotUse(tmp).pack > D.pack; k--) {
+    const it = pl.inv[k];
+    if (it.place === 'pack' && slotUse(tmp).battle + it.slots <= D.battle) it.place = 'battle';
+  }
+  if (slotUse(tmp).pack > D.pack && slotUse(tmp).battle < D.battle) pl.miscPlace = 'battle';
+  return pl;
+}
+// AC from what is worn and carried: best worn armour, a shield in Battle Gear (Armour and Shields p.61)
+function acFromGear(c) {
+  const C = CLASSES[c.cls], M = a => modOf(curA(c, a)), inv = c.play.inv;
+  const arm = Math.max(0, ...inv.filter(i => i.place === 'worn').map(i => { const m = i.n.match(/\+(\d) AC/) || (/^heavy/i.test(i.n) ? [0, 5] : /^medium/i.test(i.n) ? [0, 3] : /^light/i.test(i.n) ? [0, 1] : null); return m ? +m[1] : 0; }));
+  const heavy = arm >= 5, sh = inv.some(i => i.place === 'battle' && /shield/i.test(i.n)) && !gearOf(c).shieldOff ? 1 : 0;
+  return 10 + arm + sh + (heavy ? Math.max(0, M('Dex')) : M('Dex')) + (c.race === 'Halfling' && !heavy ? 1 : 0);
+}
+const itemLabel = i => i.n.replace(/\s*\((?:\d+d\d+[^)]*)\)/, '') + (i.qty != null ? (i.unit ? ' ' + i.qty + '/' + i.max + ' ' + i.unit : ' x' + i.qty) : '');
+const sheetLine = i => i.n.replace(/\s*\((?:\d+d\d+[^)]*|\+\d AC\*?)\)/, '') + ' (' + (i.max && i.unit !== 'uses' && !i.qty ? 0 : i.slots) + ')' + (i.qty != null ? ': ' + i.qty : '');
+function miscLine(c) { const pl = c.play, x = pl.inv.filter(i => i.place === 'misc').map(itemLabel); if (pl.coins > 0 && pl.coins <= 20) x.push(pl.coins + ' sp'); return x.join(', '); }
+// what the PDF sheet gets from the inventory (used for saved characters and the generator alike)
+function gearForSheet(c) {
+  const pl = c.play || startPlay(c), tmp = c.play ? c : Object.assign({}, c, { play: pl }), u = slotUse(tmp);
+  const lines = p => pl.inv.filter(i => i.place === p).map(sheetLine)
+    .concat(u.misc && pl.miscPlace === p ? ['Misc (1): ' + miscLine(tmp)] : [], u.sacks && pl.coinPlace === p ? ['Coin sacks (' + u.sacks + ')'] : []);
+  return { pl, battle: lines('battle'), pack: lines('pack'), worn: pl.inv.filter(i => i.place === 'worn').map(i => i.n),
+    weapons: pl.inv.filter(i => i.place !== 'misc' && weaponOf(i.n.split(/ or /i)[0])).map(i => i.n) };
+}
+
+// ---------- checks (Attribute Checks p.63; Great Success / Terrible Failure p.64) ----------
+function check(score) {
+  const r = rnd(20), ok = r !== 20 && r <= score;
+  return { r, ok, gs: ok && r <= Math.floor(score / 2), tf: !ok && (r === 20 || r > Math.floor(score * 1.5)) };
+}
+const checkText = (name, score, k) => name + ' ' + score + ': rolled ' + k.r + ' -- ' + (k.gs ? 'Great Success' : k.ok ? 'Success' : k.tf ? 'Terrible Failure' : 'Failure');
+let PROLL = '', SR = null, OPEN = null, ADDQ = null;
+
+// ---------- the sheet ----------
+function stepper(k, v, max, label) {
+  return '<div class="pst"><small>' + label + '</small><div class="stepper"><button data-act="step" data-k="' + k + '" data-d="-1" aria-label="minus">&minus;</button><span>' + v +
+    (max != null ? '<i>/' + max + '</i>' : '') + '</span><button data-act="step" data-k="' + k + '" data-d="1" aria-label="plus">+</button></div></div>';
+}
+function drawParty() {
+  const el = $('partyBody'); if (!el) return;
+  const c = PC();
+  let h = '<div class="ctrls">' + PARTY.chars.map(x => '<button class="chipbtn' + (c && x.id === c.id ? ' on' : '') + '" data-act="pick" data-id="' + x.id + '">' + esc(x.name) + '</button>').join('') +
+    '<button class="chipbtn" data-act="new">+ New character</button>' + (UNDO.length ? '<button class="chipbtn" data-act="undo">Undo</button>' : '') + '</div>';
+  if (!c) {
+    el.innerHTML = h + '<div class="hint">No saved characters yet. Make one with <b>+ New character</b>, then tap <b>Save to party</b> on it. Characters are kept on this device; use <b>Back up</b> to keep a copy.</div>' + backupHtml();
+    return;
+  }
+  const C = CLASSES[c.cls], D = derived(c), pl = c.play, u = slotUse(c), M = a => modOf(curA(c, a));
+  h += '<div class="cname">' + esc(c.name) + '</div><div class="cline"><b>' + esc(c.race) + '</b> &middot; <b>' + esc(c.cls) + '</b> &middot; Level ' + c.level + ' &middot; ' + esc(c.bg.name) + ' &middot; Age ' + ageOf(c) + '</div>';
+  if (PROLL) h += '<div class="proll">' + PROLL + '</div>';
+  // trackers
+  h += '<div class="ptrk">' + stepper('hp', pl.hp, D.hp, 'Hit Points') + stepper('luck', pl.luck, D.luck, 'Luck') + stepper('rerolls', pl.rerolls, D.rerolls, 'Rerolls') +
+    stepper('uses', pl.uses, usesOf(c), esc(C.uses)) + stepper('xp', pl.xp, null, 'XP') + '</div>';
+  const hasShield = pl.inv.some(i => i.place === 'battle' && /shield/i.test(i.n));
+  h += '<div class="ctrls">' + (hasShield ? '<button class="chipbtn' + (pl.shield ? ' on' : '') + '" data-act="shield">' + (pl.shield ? 'Shield negate used' : 'Shield negate ready') + '</button>' : '') +
+    '<button class="chipbtn" data-act="short">Short Rest</button><button class="chipbtn" data-act="long">Long Rest</button></div>';
+  if (SR) h += '<div class="psr"><b>Short Rest</b> (p.89): ' + SR.text + (SR.left ? '<div class="ctrls">' + [['hp', 'Recover half lost HP'], ['use', '+1 ' + esc(C.uses)], ['reroll', '+1 Reroll']]
+    .map(([k, t]) => '<button class="chipbtn" data-act="sr" data-k="' + k + '">' + t + '</button>').join('') + '<span class="hint">' + SR.left + ' to choose</span></div>' : '') + '</div>';
+  // derived
+  const items = gearForSheet(c).weapons;
+  h += '<div class="derived">' + [['AC', acFromGear(c)], ['Initiative', initText(c, D.init, items)], ['Death save', D.death + (c.race === 'Half-Skorn' ? ' (+2)' : '')],
+    ['Melee', sgn(D.melee)], ['Ranged', sgn(D.ranged)], ['Slots', u.battle + u.pack + ' / ' + Math.max(10, curA(c, 'Str'))]]
+    .map(([k, v]) => '<div class="dstat"><small>' + k + '</small><span>' + v + '</span></div>').join('') + '</div>';
+  // attributes: tap to roll a check
+  h += '<div class="chead"><span>Attributes</span><span class="hint">tap to roll a check</span></div><div class="pattrs">' +
+    ATTR.concat(['Luck']).map(a => { const v = a === 'Luck' ? pl.luck : curA(c, a), g = GSTF(v);
+      return '<button class="pattr" data-act="roll" data-a="' + a + '"><small>' + a + '</small><b>' + v + '</b><span>' + (a === 'Luck' ? '&nbsp;' : sgn0(modOf(v))) + '</span><i>' + g[0] + ' / ' + g[1] + '</i></button>'; }).join('') + '</div>';
+  // weapons
+  const wr = weaponRows(c, items);
+  if (wr.length) h += '<div class="chead"><span>Weapons</span></div><div class="cweps">' + wr.map(w => '<div class="cwep"><b>' + esc(w.label) + '</b> <span>' + esc(w.rng) + '</span> <span>Hit ' + esc(w.hit) +
+    '</span> <span>Dmg ' + esc(w.dmg) + '</span> <span>Crit ' + esc(w.crit) + '</span><div class="hint">Nat 19: ' + esc(w.nat19) + (w.props ? '. ' + esc(w.props) : '') + '</div></div>').join('') + '</div>';
+  // skills and abilities
+  const pg = (...n) => { const p = pageOf(...n); return p ? ' <span class="hint">p.' + p + '</span>' : ''; };
+  h += '<div class="chead"><span>Skills</span></div><div>' + c.skills.map(esc).join(', ') + '</div>';
+  h += '<div class="chead"><span>Abilities</span></div><ul class="clist">' + C.fixed.map(f => '<li>' + esc(f) + pg(f) + '</li>').join('') + '</ul>';
+  if (c.abil.length) h += '<div class="cnote"><b>' + esc(C.uses) + '</b>' + pg(C.uses) + '</div>' + c.abil.map(a => { const sp = spellOf(a);
+    return '<details class="ab"><summary>' + esc(a.name) + pg(sp || a.name, C.abil.table) + '</summary><div class="cell">' +
+      (sp ? (a.t && a.t.title === 'Spell List' ? a.r.c.slice(1).join(' &middot; ') : '') + SPELLS[sp.toLowerCase()].html : a.r.c.join('<br>')) + '</div></details>'; }).join('');
+  if (RACE_TRAITS[c.race]) h += '<div class="chead"><span>' + esc(c.race) + ' traits</span><span class="hint">Races p.' + pageOf(RACE_HEAD[c.race], 'races') + '</span></div><ul class="clist">' + RACE_TRAITS[c.race].map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
+  // gear
+  h += gearHtml(c, D, u);
+  // notes, export, backup
+  h += '<div class="chead"><span>Notes</span></div><textarea id="pnotes" class="pnotes" rows="5" placeholder="Injuries, contacts, quests...">' + esc(pl.notes || '') + '</textarea>';
+  h += '<div class="cnote">Party bond: ' + esc(plain(c.bond.r.c.join(' '))) + '</div>';
+  h += '<div class="chead"><span>Sheet</span></div><div class="ctrls" id="pexport"><button class="chipbtn" data-psheet="classic">Export Classic sheet</button><button class="chipbtn" data-psheet="simple">Export Simple sheet</button></div><div class="cnote" id="pexportMsg"></div>';
+  h += backupHtml() + '<div class="ctrls"><button class="chipbtn danger" data-act="del">Delete ' + esc(c.name) + '</button></div>';
+  el.innerHTML = h;
+}
+function gearHtml(c, D, u) {
+  const pl = c.play, enc = u.battle + u.pack > Math.max(10, curA(c, 'Str'));
+  let h = '<div class="chead"><span>Gear</span><span class="hint">battle ' + u.battle + '/' + D.battle + ' &middot; pack ' + u.pack + '/' + D.pack + '</span></div>';
+  if (enc) h += '<div class="pwarn"><b>Encumbered</b> (p.55): disadvantage on Athletics, Acrobatics, chases and party retreats; no charging or Rescues; slower hexploration. Most you can carry: ' + 2 * Math.max(10, curA(c, 'Str')) + ' slots.</div>';
+  const row = i => {
+    const open = OPEN === i.id, empty = i.max && i.unit !== 'uses' && !i.qty;
+    let r = '<div class="pitem' + (open ? ' open' : '') + (empty ? ' empty' : '') + '"><button class="pin" data-act="item" data-id="' + i.id + '">' + esc(itemLabel(i)) +
+      ' <span class="hint">' + (i.place === 'worn' ? 'worn' : i.place === 'misc' ? 'misc' : u.cost(i) + (u.cost(i) === 1 ? ' slot' : ' slots')) + '</span></button>';
+    if (open) r += '<div class="pacts">' + [['battle', 'Battle'], ['pack', 'Pack'], ['misc', 'Misc'], ['worn', 'Worn']].filter(([p]) => p !== i.place)
+      .map(([p, t]) => '<button class="chipbtn" data-act="move" data-id="' + i.id + '" data-p="' + p + '">To ' + t + '</button>').join('') +
+      '<button class="chipbtn" data-act="up" data-id="' + i.id + '">&uarr;</button><button class="chipbtn" data-act="down" data-id="' + i.id + '">&darr;</button>' +
+      (i.qty != null ? '<button class="chipbtn" data-act="qty" data-id="' + i.id + '" data-d="-1">&minus;1</button><button class="chipbtn" data-act="qty" data-id="' + i.id + '" data-d="1">+1</button>' : '') +
+      '<button class="chipbtn danger" data-act="rm" data-id="' + i.id + '">Remove</button></div>';
+    return r + '</div>';
+  };
+  const sect = (p, title, extra) => {
+    const its = pl.inv.filter(i => i.place === p);
+    return '<div class="psec"><div class="psech">' + title + '</div>' + its.map(row).join('') + (extra || '') + (its.length || extra ? '' : '<div class="hint">Empty</div>') + '</div>';
+  };
+  const miscRow = place => u.misc && pl.miscPlace === place ? '<div class="pitem"><button class="pin" data-act="misc">Misc bundle: ' + esc(miscLine(c)) + ' <span class="hint">1 slot</span></button>' +
+    (OPEN === 'misc' ? '<div class="pacts"><button class="chipbtn" data-act="miscto" data-p="' + (place === 'pack' ? 'battle' : 'pack') + '">To ' + (place === 'pack' ? 'Battle' : 'Pack') + '</button></div>' : '') + '</div>' : '';
+  const sackRow = place => u.sacks && pl.coinPlace === place ? '<div class="pitem"><button class="pin" data-act="sacks">Coin sacks (' + pl.coins + ' sp) <span class="hint">' + u.sacks + (u.sacks > 1 ? ' slots' : ' slot') + '</span></button>' +
+    (OPEN === 'sacks' ? '<div class="pacts"><button class="chipbtn" data-act="sackto" data-p="' + (place === 'pack' ? 'battle' : 'pack') + '">To ' + (place === 'pack' ? 'Battle' : 'Pack') + '</button></div>' : '') + '</div>' : '';
+  h += sect('battle', 'Battle Gear ' + u.battle + '/' + D.battle + (u.battle > D.battle ? ' <b class="over">over</b>' : ''), miscRow('battle') + sackRow('battle'));
+  h += sect('pack', 'Pack Gear ' + u.pack + '/' + D.pack + (u.pack > D.pack ? ' <b class="over">over</b>' : ''), miscRow('pack') + sackRow('pack'));
+  const mi = pl.inv.filter(i => i.place === 'misc');
+  if (mi.length) h += '<div class="psec"><div class="psech">In the misc bundle</div>' + mi.map(row).join('') + '</div>';
+  h += sect('worn', 'Worn (no slots)');
+  h += '<div class="pcoins"><label>Coins (sp) <input id="pcoins" type="number" inputmode="numeric" min="0" value="' + pl.coins + '"></label><span class="hint">' +
+    (pl.coins <= 20 ? 'up to 20 sp ride in the misc bundle' : 'a sack holds 200 coins: ' + u.sacks + (u.sacks > 1 ? ' slots' : ' slot')) + '</span></div>';
+  h += '<div class="ctrls"><button class="go" data-act="add">Add gear</button></div>';
+  if (ADDQ != null) {
+    const q = ADDQ.trim().toLowerCase(), cat = GEARCAT.map(g => ({ n: g.n, sub: g.g + ', ' + g.cost + (g.note ? ' -- ' + g.note : '') }))
+      .concat(Object.keys(WEAPONS).map(k => ({ n: k, sub: 'Weapon ' + WEAPONS[k][0] })), [['Light armour (+1 AC)', 'Armour, 5 sp'], ['Medium armour (+3 AC)', 'Armour, 40 sp'], ['Heavy armour (+5 AC)', 'Armour, 100 sp'], ['Shield (+1 AC)', 'Shield, 20 sp']].map(([n, s]) => ({ n, sub: s })));
+    const hits = cat.filter(g => !q || g.n.toLowerCase().includes(q)).slice(0, 40);
+    h += '<div class="padd"><input id="padd" class="csel" placeholder="Search gear, weapons, armour or type your own" value="' + esc(ADDQ) + '">' +
+      (q ? '<button class="chipbtn" data-act="addcustom">Add "' + esc(ADDQ.trim()) + '" as my own item</button>' : '') +
+      '<div class="plist">' + hits.map(g => '<button class="pin" data-act="addcat" data-n="' + esc(g.n) + '">' + esc(g.n) + ' <span class="hint">' + esc(g.sub) + '</span></button>').join('') + '</div>' +
+      '<div class="hint">Prices are the book\'s; adjust your coins yourself if you buy something.</div><button class="chipbtn" data-act="addclose">Done</button></div>';
+  }
+  return h;
+}
+function backupHtml() {
+  return '<div class="chead"><span>Back up</span></div><div class="hint">Characters live on this device. Removing the app from the home screen deletes them, so keep a backup file.</div>' +
+    '<div class="ctrls"><button class="chipbtn" data-act="backup">Save a backup</button><button class="chipbtn" data-act="restore">Load a backup</button><input type="file" id="prestore" accept=".json,application/json" hidden></div>';
+}
+
+// ---------- actions ----------
+function savePartyChar(src) {
+  const c = deChar(serChar(src));
+  c.id = 'c' + Date.now().toString(36); delete c.fixedCls;
+  c.play = startPlay(c);
+  pchange(() => { PARTY.chars.push(c); PARTY.cur = c.id; });
+  PROLL = ''; SR = null; OPEN = null; ADDQ = null;
+}
+const clamp = (v, lo, hi) => Math.max(lo, hi == null ? v : Math.min(hi, v));
+$('p-party').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act], [data-psheet]'); if (!b) return;
+  const c = PC(), a = b.dataset.act;
+  if (b.dataset.psheet) return exportFrom(b, c, $('pexport'), $('pexportMsg'));
+  if (a === 'pick') { PARTY.cur = b.dataset.id; PROLL = ''; SR = null; OPEN = null; ADDQ = null; psave(); return drawParty(); }
+  if (a === 'new') return openCharacter();
+  if (a === 'undo') { const s = UNDO.pop(); if (s) { const o = JSON.parse(s); PARTY = { cur: o.cur, chars: o.chars.map(x => deChar(JSON.stringify(x))) }; psave(); drawParty(); ptoast('Undone'); } return; }
+  if (a === 'backup') {
+    const file = new File([partyJSON()], 'Argosa party ' + new Date().toISOString().slice(0, 10) + '.json', { type: 'application/json' });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: file.name }); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
+    const l = document.createElement('a'); l.href = URL.createObjectURL(file); l.download = file.name; document.body.appendChild(l); l.click(); l.remove(); return;
+  }
+  if (a === 'restore') return $('prestore').click();
+  if (!c) return;
+  const pl = c.play, D = derived(c);
+  if (a === 'step') {
+    const k = b.dataset.k, d = +b.dataset.d, max = { hp: D.hp, luck: D.luck, rerolls: D.rerolls, uses: usesOf(c), xp: null }[k];
+    return pchange(() => { pl[k] = clamp(pl[k] + d, 0, max); });
+  }
+  if (a === 'shield') return pchange(() => { pl.shield = !pl.shield; });
+  if (a === 'roll') {
+    const at = b.dataset.a, score = at === 'Luck' ? pl.luck : curA(c, at), k = check(score);
+    PROLL = esc(checkText(at === 'Luck' ? 'Luck' : ATTR_LONG[at], score, k));
+    if (at === 'Luck' && k.ok && pl.luck > 5) { pchange(() => { pl.luck -= 1; }); PROLL += ' -- Luck drops to ' + pl.luck + ' (p.12)'; return drawParty(); }   // a successful Luck roll costs 1 Luck, min 5
+    return drawParty();
+  }
+  if (a === 'short') {   // two Will checks; each success buys one benefit (Short Rest p.89)
+    const will = curA(c, 'Will'), k1 = check(will), k2 = check(will), n = (k1.ok ? 1 : 0) + (k2.ok ? 1 : 0);
+    SR = { left: n, text: 'two Will checks (' + will + '): ' + [k1, k2].map(k => k.r + (k.gs ? ' Great Success' : k.ok ? ' success' : ' fail')).join(', ') + '. ' +
+      (n ? n + (n > 1 ? ' benefits' : ' benefit') + ' to choose' : 'no benefit this time') + (k1.gs || k2.gs ? '. A Great Success also restores 1 lost attribute point (not Luck).' : '.') };
+    return drawParty();
+  }
+  if (a === 'sr' && SR && SR.left) {
+    const k = b.dataset.k; SR.left--;
+    return pchange(() => { if (k === 'hp') pl.hp = Math.min(D.hp, pl.hp + Math.floor((D.hp - pl.hp) / 2)); if (k === 'use') pl.uses = Math.min(usesOf(c), pl.uses + 1); if (k === 'reroll') pl.rerolls = Math.min(D.rerolls, pl.rerolls + 1); });
+  }
+  if (a === 'long') {   // seven days' rest (Long Rest p.89)
+    if (!confirm('Long Rest (seven days): recover all HP, class ability uses and Rerolls, and 1 Luck?')) return;
+    SR = null; return pchange(() => { pl.hp = D.hp; pl.uses = usesOf(c); pl.rerolls = D.rerolls; pl.luck = Math.min(D.luck, pl.luck + 1); pl.shield = false; });
+  }
+  const it = b.dataset.id ? pl.inv.find(i => String(i.id) === b.dataset.id) : null;
+  if (a === 'item') { OPEN = OPEN === it.id ? null : it.id; return drawParty(); }
+  if (a === 'misc' || a === 'sacks') { OPEN = OPEN === a ? null : a; return drawParty(); }
+  if (a === 'miscto') { OPEN = null; return pchange(() => { pl.miscPlace = b.dataset.p; }); }
+  if (a === 'sackto') { OPEN = null; return pchange(() => { pl.coinPlace = b.dataset.p; }); }
+  if (a === 'move') return pchange(() => { it.place = b.dataset.p; });
+  if (a === 'up' || a === 'down') return pchange(() => { const i = pl.inv.indexOf(it), j = a === 'up' ? i - 1 : i + 1; if (j >= 0 && j < pl.inv.length) { pl.inv[i] = pl.inv[j]; pl.inv[j] = it; } });
+  if (a === 'qty') return pchange(() => { it.qty = clamp(it.qty + +b.dataset.d, 0, it.max); });
+  if (a === 'rm') { OPEN = null; return pchange(() => { pl.inv.splice(pl.inv.indexOf(it), 1); }); }
+  if (a === 'add') { ADDQ = ''; drawParty(); const i = $('padd'); if (i) i.focus(); return; }
+  if (a === 'addclose') { ADDQ = null; return drawParty(); }
+  if (a === 'addcat' || a === 'addcustom') {
+    const n = a === 'addcat' ? b.dataset.n : ADDQ.trim(); if (!n) return;
+    const u = slotUse(c), it2 = mkItem(n, placeFor(n));
+    if (u.battle + u.pack + it2.slots > 2 * Math.max(10, curA(c, 'Str')) && it2.place !== 'worn' && it2.place !== 'misc') return ptoast('Too much to carry: the most is twice your Str (p.55)');
+    if (it2.place === 'pack' && u.pack + it2.slots > D.pack && u.battle + it2.slots <= D.battle) it2.place = 'battle';
+    pchange(() => { pl.inv.push(it2); }); return ptoast('Added ' + it2.n + ' to ' + it2.place);
+  }
+  if (a === 'del') { if (!confirm('Delete ' + c.name + ' from this device? (Undo can bring it back until you leave the app.)')) return;
+    return pchange(() => { PARTY.chars = PARTY.chars.filter(x => x.id !== c.id); PARTY.cur = PARTY.chars.length ? PARTY.chars[0].id : null; }); }
+});
+$('p-party').addEventListener('input', e => {
+  const c = PC(); if (!c) return;
+  if (e.target.id === 'pnotes') { c.play.notes = e.target.value; psave(); }
+  if (e.target.id === 'padd') { ADDQ = e.target.value; const pos = e.target.selectionStart; drawParty(); const i = $('padd'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }
+});
+$('p-party').addEventListener('change', e => {
+  const c = PC();
+  if (e.target.id === 'pcoins' && c) { const v = Math.max(0, Math.floor(+e.target.value || 0)); return pchange(() => { c.play.coins = v; }); }
+  if (e.target.id === 'prestore') {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { try { const o = JSON.parse(r.result); if (!o || !Array.isArray(o.chars)) throw 0;
+      if (!confirm('Load this backup? It replaces the characters on this device (' + o.chars.length + ' in the file).')) return;
+      pchange(() => { PARTY = { cur: o.cur, chars: o.chars.map(x => deChar(JSON.stringify(x))) }; }); ptoast('Backup loaded');
+    } catch (err) { ptoast('That file is not an Argosa backup'); } };
+    r.readAsText(f); e.target.value = '';
+  }
+});
+window.addEventListener('pageshow', () => drawParty());
+drawParty();
 
 window.toaTables = { TABLES, rollOnce, findRow, rollExpr, openTable, openGen, GENS, lairRoll, newCharacter, openCharacter };
 buildIndex('');
@@ -1426,12 +1739,13 @@ const $ = id => document.getElementById(id);
 
 // ---------- tabs (hash routed: #bones / #signs) ----------
 function showTab(t) {
-  if (!['dice', 'bones', 'signs', 'tables'].includes(t)) t = 'dice';
+  if (!['dice', 'bones', 'signs', 'tables', 'party'].includes(t)) t = 'dice';
   $('p-dice').hidden = t !== 'dice';
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   $('p-bones').hidden = t !== 'bones';
   $('p-signs').hidden = t !== 'signs';
   $('p-tables').hidden = t !== 'tables';
+  if ($('p-party')) $('p-party').hidden = t !== 'party';
 }
 document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => {
   showTab(b.dataset.t);
