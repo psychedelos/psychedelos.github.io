@@ -1135,7 +1135,10 @@ function keyScore(c, cls) {
 // a class with a minimum (Artificer Int 15, Barbarian Con 13) needs it as rolled (with background, human +1 and any swap you made),
 // or the step 3 raise to 15 when no score reaches it; the app only swaps for you under Best fit
 const eligible = (c, cls) => { const C = CLASSES[cls]; if (!C || !C.min || !c.raw) return true;
-  return keyScore(c, cls) >= C.min || !ATTR.some(a => a !== C.key && c.raw[a] + c.user[a] >= C.min); };
+  if (cls === c.cls && c.auto) return Math.max(baseA(c, C.key), traitFloor(c, C.key)) >= C.min;   // the class it has: its key score after the class steps (before age), or a trait's floor
+  // another class: as rolled, or reachable by the step 3 raise (to 15 when no score is 15+; to 13 when there is no second 13+)
+  const v = ATTR.map(a => c.raw[a] + c.user[a]);
+  return keyScore(c, cls) >= C.min || !v.some(x => x >= 15) || (C.min <= 13 && v.filter(x => x >= 13).length < 2); };
 // Best fit (the app's default, not a rule: the book has you choose, p.8): the class whose key attribute is highest
 // as rolled (with the background bonus and human +1), leaving out Artificer / Barbarian when their minimum isn't met; ties at random
 function bestFit(c) {
