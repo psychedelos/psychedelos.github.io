@@ -1150,6 +1150,12 @@ function applyClass(c, cls) {
   c.cls = c.fit ? bestFit(c) : cls;
   classAttrs(c);
   const C = CLASSES[c.cls], cur = a => baseA(c, a);
+  // Best fit, humans: the age too (p.8: old is -1 Str & Con, +1 Int & Will to a max of 16, +1 use of the 1st-level ability) --
+  // old when that raises the key attribute (Int or Will), otherwise average; the Age buttons still change it
+  if (c.fit && c.race === 'Human' && !c.traitTeen && !c.traitElderly) {
+    c.old = ['Int', 'Will'].includes(C.key) && cur(C.key) < 16;
+    if (c.old) c.notes.push('Best fit: elderly, since it raises ' + C.key + ', the key attribute (switch it under Age).');
+  }
   classSkills(c);
   c.abil = []; rollAbilities(c);
   return c;
