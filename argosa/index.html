@@ -301,6 +301,10 @@
   .stitle small { display:block; color:var(--muted); font-size:.75rem; }
   .sbody { max-width:760px; margin:0 auto; }
   .ctrls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:14px 0 4px; }
+  /* builder top row: one line, the class menu takes the rest of the width, so a longer option can't push it down */
+  .cgorow { flex-wrap:nowrap; }
+  .cgorow #cgo { font-size:.95rem; letter-spacing:.04em; padding:0 16px; height:44px; min-height:44px; flex:none; white-space:nowrap; }
+  .cgorow #ccls { flex:1; min-width:0; width:auto; }
   .seg { display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
   .seg button { background:transparent; border:0; color:var(--muted); font:inherit; font-size:.85rem; padding:8px 12px; cursor:pointer; min-height:40px; }
   .seg button + button { border-left:1px solid var(--line); }
@@ -1289,12 +1293,11 @@ function charHtml() {
   const c = CH, C = CLASSES[c.cls], cur = a => curA(c, a), M = a => modOf(cur(a));
   const D = derived(c), G = gearOf(c), hp = D.hp, ac = D.ac, luck = D.luck, rerolls = D.rerolls, init = D.init, death = D.death, melee = D.melee, ranged = D.ranged;
   const battle = D.battle, pack = D.pack, lang = D.lang;
-  let h = '<div class="ctrls"><button class="go" id="cgo">New character</button><select class="csel" id="ccls"><option value="">Best fit class</option>' +
+  let h = '<div class="ctrls cgorow"><button class="go" id="cgo">Roll Character</button><select class="csel" id="ccls"><option value="">Best fit class</option>' +
     Object.keys(CLASSES).map(k => {
       const C2 = CLASSES[k], ok = eligible(c, k);
       return '<option value="' + k + '"' + (k === c.fixedCls ? ' selected' : '') + '>' + k + (ok ? '' : ' (needs ' + C2.key + ' ' + C2.min + ')') + '</option>';
     }).join('') + '</select></div>';
-  if (!eligible(c, c.cls)) h += '<div class="cnote" style="color:var(--no)">' + esc(c.cls) + ' needs ' + C.key + ' ' + C.min + '+: use Swap two under Attributes, or pick another class.</div>';
   // labelled rows: Race, Age (humans: average or elderly), Level
   const crow = (label, ctl, note) => '<div class="crow"><span class="crl">' + label + '</span><div class="crc">' + ctl + (note ? '<span class="hint">' + note + '</span>' : '') + '</div></div>';
   h += '<div class="crows">' + crow('Race', '<div class="seg"><button data-rmode="0" class="' + (RACEMODE.humansOnly ? '' : 'on') + '">Roll d12</button><button data-rmode="1" class="' + (RACEMODE.humansOnly ? 'on' : '') + '">Humans only</button></div>') +
@@ -1307,6 +1310,7 @@ function charHtml() {
   h += '<div class="cline">Background (d66 ' + esc(c.bg.roll) + '): <b>' + esc(c.bg.name) + '</b> -- ' + esc(c.bg.bonus) + ', ' + esc(c.bg.skill) + ', ' + esc(c.bg.item) + '</div>';
   // Best fit makes the step 3 swap itself, so Swap two only shows for a class you pick
   h += '<div class="chead"><span>Attributes</span>' + (c.fit ? '' : '<button id="cswap" class="' + (swapSel ? 'on' : '') + '">' + (swapSel ? 'Tap the second attribute' : RULES.stats === 'raw' ? 'Swap two' : 'Arrange: swap two') + '</button>') + '</div>' +
+    (eligible(c, c.cls) ? '' : '<div class="cnote" style="color:var(--no)">' + esc(c.cls) + ' needs ' + C.key + ' ' + C.min + '+: use Swap two, or pick another class.</div>') +
     '<div class="hint">&minus;/+ to change a score; ' + ICON_DIE + ' to reroll it (' + (RULES.stats === '4d6' ? '4d6, drop the lowest' : '3d6') + ').</div><div class="attrs">' +
     ATTR.map(a => '<div class="attr' + (swapSel === a ? ' sel' : '') + '" data-a="' + a + '"><span class="an">' + a + '<small>' + ATTR_LONG[a] + (a === C.key || a === C.key2 ? ' &middot; key' : '') + '</small></span>' +
       '<button class="rr" data-reroll="' + a + '" aria-label="Reroll ' + ATTR_LONG[a] + '">' + ICON_DIE + '</button><button data-d="-1" aria-label="minus">&minus;</button><span class="av">' + cur(a) + '</span><button data-d="1" aria-label="plus">+</button><span class="am">' + sgn(M(a)) + '</span></div>').join('') + '</div>';
