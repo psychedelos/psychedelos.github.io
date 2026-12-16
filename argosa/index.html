@@ -1159,8 +1159,7 @@ function classAttrs(c) {
   if (C.min && cur(C.key) < C.min) {
     // without a swap (yours, or Best fit's) the minimum can still come from the step 3 raise, when no score reaches 15
     const k = C.key, cand = ATTR.filter(a => a !== k && cur(a) >= C.min)[0];
-    if (cand) c.notes.push(c.cls + ' needs ' + k + ' ' + C.min + '+: use Swap two under Attributes, or pick another class.');
-    else {
+    if (!cand) {
       // no score that high, so no 15+ either: the step 3 raise to 15 goes to the key attribute
       c.notes.push(c.cls + ' needs ' + k + ' ' + C.min + '+ and no score reaches it: ' + k + ' raised from ' + cur(k) + ' to 15 -- the step 3 raise.');
       c.auto[k] += 15 - cur(k);
@@ -1281,9 +1280,9 @@ function charHtml() {
   let h = '<div class="ctrls"><button class="go" id="cgo">New character</button><select class="csel" id="ccls"><option value="">Best fit class</option>' +
     Object.keys(CLASSES).map(k => {
       const C2 = CLASSES[k], ok = eligible(c, k);
-      return '<option value="' + k + '"' + (k === c.fixedCls ? ' selected' : '') + (ok ? '' : ' disabled') + '>' + k + (ok ? '' : ' (needs ' + C2.key + ' ' + C2.min + ')') + '</option>';
+      return '<option value="' + k + '"' + (k === c.fixedCls ? ' selected' : '') + '>' + k + (ok ? '' : ' (needs ' + C2.key + ' ' + C2.min + ')') + '</option>';
     }).join('') + '</select></div>';
-  if (!eligible(c, c.cls)) h += '<div class="cnote" style="color:var(--no)">' + esc(c.cls) + ' needs ' + C.key + ' ' + C.min + '+, and this character no longer qualifies.</div>';
+  if (!eligible(c, c.cls)) h += '<div class="cnote" style="color:var(--no)">' + esc(c.cls) + ' needs ' + C.key + ' ' + C.min + '+: use Swap two under Attributes, or pick another class.</div>';
   // labelled rows: Race, Age (humans: average or elderly), Level
   const crow = (label, ctl, note) => '<div class="crow"><span class="crl">' + label + '</span><div class="crc">' + ctl + (note ? '<span class="hint">' + note + '</span>' : '') + '</div></div>';
   h += '<div class="crows">' + crow('Race', '<div class="seg"><button data-rmode="0" class="' + (RACEMODE.humansOnly ? '' : 'on') + '">Roll d12</button><button data-rmode="1" class="' + (RACEMODE.humansOnly ? 'on' : '') + '">Humans only</button></div>') +
@@ -1409,8 +1408,8 @@ function openCharacter() {
 }
 // a new character keeps the class choice, Lone Wolf and level of the one it replaces
 function rerollCharacter() {
-  const k = CH.fixedCls, lw = CH.lw, lv = CH.level; let n = 0;
-  CH = newCharacter(k); while (k && !eligible(CH, k) && n++ < 2000) CH = newCharacter(k);
+  const k = CH.fixedCls, lw = CH.lw, lv = CH.level;
+  CH = newCharacter(k);   // a picked Artificer / Barbarian short of its minimum shows a note to swap or pick another class
   CH.fixedCls = k; CH.lw = lw; setLevel(CH, lv); swapSel = null; drawCharacter();
   logIt('Character', CH.name + ', ' + CH.race + ' ' + CH.cls + ' (' + CH.bg.name + ')');
 }
