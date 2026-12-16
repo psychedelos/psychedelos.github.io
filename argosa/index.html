@@ -32,7 +32,7 @@
   html[data-theme="parchment"] body::before { content:""; position:fixed; left:0; right:0; top:0; height:env(safe-area-inset-top, 0px); background:#2a1b10; z-index:100; }
   html[data-theme="parchment"] .tabs button.on, html[data-theme="parchment"] .seg button.on, html[data-theme="parchment"] .likely button.on { color:var(--accent); }
   /* the settings gear (top right) and its panel */
-  .gear { position:absolute; right:0; top:50%; transform:translateY(-50%); width:36px; height:36px; border-radius:50%; border:1px solid var(--line); background:transparent; color:var(--muted); font-size:1.2rem; cursor:pointer; line-height:1; }
+  .gear { position:absolute; right:0; top:50%; transform:translateY(-50%); width:36px; height:36px; border-radius:50%; border:1px solid var(--line); background:transparent; color:var(--muted); cursor:pointer; line-height:0; padding:0; display:flex; align-items:center; justify-content:center; }
   .hdr { position:relative; display:flex; align-items:center; justify-content:center; margin:6px 0 12px; } .hdr h1 { margin:0; }
   .setpanel { position:absolute; right:0; top:calc(50% + 24px); z-index:15; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; width:min(300px, 86vw); box-shadow:0 10px 30px rgba(0,0,0,.35); }
   .setpanel[hidden] { display:none; }
@@ -197,7 +197,7 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="hdr"><h1>Argosan</h1><button class="gear" id="gearBtn" aria-label="Settings">&#9881;&#xFE0E;</button>
+  <div class="hdr"><h1>Argosan</h1><button class="gear" id="gearBtn" aria-label="Settings"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" style="display:block;margin:auto"><path fill="currentColor" fill-rule="evenodd" d="M20.17 10.04 L22.90 10.54 L22.90 13.46 L20.17 13.96 L19.16 16.39 L20.74 18.67 L18.67 20.74 L16.39 19.16 L13.96 20.17 L13.46 22.90 L10.54 22.90 L10.04 20.17 L7.61 19.16 L5.33 20.74 L3.26 18.67 L4.84 16.39 L3.83 13.96 L1.10 13.46 L1.10 10.54 L3.83 10.04 L4.84 7.61 L3.26 5.33 L5.33 3.26 L7.61 4.84 L10.04 3.83 L10.54 1.10 L13.46 1.10 L13.96 3.83 L16.39 4.84 L18.67 3.26 L20.74 5.33 L19.16 7.61 Z M15.6 12 A3.6 3.6 0 1 0 8.4 12 A3.6 3.6 0 1 0 15.6 12 Z"/></svg></button>
     <div class="setpanel" id="setPanel" hidden><h3>Theme</h3><div class="themes" id="themes"></div></div></div>
   <div class="tabs" id="tabs">
     <button data-t="oracles" class="on">Oracles</button>
