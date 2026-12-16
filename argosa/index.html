@@ -1116,7 +1116,10 @@ function keyScore(c, cls) {
 }
 // By the book (p.8) the step-3 raise and swap happen before the class is chosen, so every class can be reached;
 // the generator uses that swap/raise to meet Artificer Int 15 / Barbarian Con 13 when needed.
-const eligible = (c, cls) => true;
+// a class with a minimum (Artificer Int 15, Barbarian Con 13) needs it as rolled (with background, human +1 and any swap you made),
+// or the step 3 raise to 15 when no score reaches it; the app only swaps for you under Best fit
+const eligible = (c, cls) => { const C = CLASSES[cls]; if (!C || !C.min || !c.raw) return true;
+  return keyScore(c, cls) >= C.min || !ATTR.some(a => a !== C.key && c.raw[a] + c.user[a] >= C.min); };
 // Best fit (the app's default, not a rule: the book has you choose, p.8): the class whose key attribute is highest
 // as rolled (with the background bonus and human +1), leaving out Artificer / Barbarian when their minimum isn't met; ties at random
 function bestFit(c) {
@@ -1125,9 +1128,10 @@ function bestFit(c) {
   return best[rnd(best.length) - 1];
 }
 function applyClass(c, cls) {
-  // 4. class (chosen, or best fit by key attribute, or random) and everything it decides
+  // 4. class (chosen, or best fit by key attribute) and everything it decides
   const ok = Object.keys(CLASSES).filter(k => eligible(c, k));
-  c.cls = cls && CLASSES[cls] ? cls : cls === '__rand' ? ok[rnd(ok.length) - 1] : bestFit(c);
+  c.fit = !(cls && CLASSES[cls]);   // Best fit: the class and the step 3 swap are chosen for you
+  c.cls = c.fit ? bestFit(c) : cls;
   classAttrs(c);
   const C = CLASSES[c.cls], cur = a => baseA(c, a);
   classSkills(c);
@@ -1145,14 +1149,18 @@ function classAttrs(c) {
     const a = bm[2], before = cur(a); c.auto[a] += Math.max(0, Math.min(+bm[1], 16 - before));
     c.notes.push('Background ' + c.bg.name + ': +' + bm[1] + ' ' + a + (before >= 16 ? ' (already at the 16 maximum)' : ''));
   }
+  const swap = (a, b, why) => { const va = cur(a), vb = cur(b); c.auto[a] += vb - va; c.auto[b] += va - vb; c.notes.push('Swapped ' + b + ' (' + vb + ') with ' + a + ' (' + va + ') -- the step 3 swap' + why + '.'); };
+  if (c.fit) {
+    // Best fit only: the one optional step 3 swap puts the highest score in the key attribute; if it's already there, the Monk's next highest goes to Dex
+    const hi = ATTR.filter(a => a !== C.key).sort((x, y) => cur(y) - cur(x))[0];
+    if (cur(hi) > cur(C.key)) swap(C.key, hi, ', highest score into ' + C.key);
+    else if (C.key2) { const h2 = ATTR.filter(a => a !== C.key && a !== C.key2).sort((x, y) => cur(y) - cur(x))[0]; if (cur(h2) > cur(C.key2)) swap(C.key2, h2, ', next highest into ' + C.key2); }
+  }
   if (C.min && cur(C.key) < C.min) {
-    // step 3 swap: bring the lowest score that still meets the minimum into the key attribute
-    const k = C.key, cand = ATTR.filter(a => a !== k && cur(a) >= C.min).sort((x, y) => cur(x) - cur(y))[0];
-    if (cand) {
-      const vk = cur(k), vc = cur(cand);
-      c.auto[k] += vc - vk; c.auto[cand] += vk - vc;
-      c.notes.push(c.cls + ' needs ' + k + ' ' + C.min + '+: swapped ' + cand + ' (' + vc + ') with ' + k + ' (' + vk + ') -- the step 3 swap.');
-    } else {
+    // without a swap (yours, or Best fit's) the minimum can still come from the step 3 raise, when no score reaches 15
+    const k = C.key, cand = ATTR.filter(a => a !== k && cur(a) >= C.min)[0];
+    if (cand) c.notes.push(c.cls + ' needs ' + k + ' ' + C.min + '+: use Swap two under Attributes, or pick another class.');
+    else {
       // no score that high, so no 15+ either: the step 3 raise to 15 goes to the key attribute
       c.notes.push(c.cls + ' needs ' + k + ' ' + C.min + '+ and no score reaches it: ' + k + ' raised from ' + cur(k) + ' to 15 -- the step 3 raise.');
       c.auto[k] += 15 - cur(k);
@@ -1270,7 +1278,7 @@ function charHtml() {
   const c = CH, C = CLASSES[c.cls], cur = a => curA(c, a), M = a => modOf(cur(a));
   const D = derived(c), G = gearOf(c), hp = D.hp, ac = D.ac, luck = D.luck, rerolls = D.rerolls, init = D.init, death = D.death, melee = D.melee, ranged = D.ranged;
   const battle = D.battle, pack = D.pack, lang = D.lang;
-  let h = '<div class="ctrls"><button class="go" id="cgo">New character</button><select class="csel" id="ccls"><option value="">Best fit class</option><option value="__rand"' + (c.fixedCls === '__rand' ? ' selected' : '') + '>Random class</option>' +
+  let h = '<div class="ctrls"><button class="go" id="cgo">New character</button><select class="csel" id="ccls"><option value="">Best fit class</option>' +
     Object.keys(CLASSES).map(k => {
       const C2 = CLASSES[k], ok = eligible(c, k);
       return '<option value="' + k + '"' + (k === c.fixedCls ? ' selected' : '') + (ok ? '' : ' disabled') + '>' + k + (ok ? '' : ' (needs ' + C2.key + ' ' + C2.min + ')') + '</option>';
@@ -2989,7 +2997,7 @@ function pregenToChar(p) {
 }
 function savePartyChar(src) {
   const c = deChar(serChar(src));
-  c.id = 'c' + Date.now().toString(36); delete c.fixedCls;
+  c.id = 'c' + Date.now().toString(36); delete c.fixedCls; delete c.fit;
   c.play = c.play || startPlay(c);   // a pregen arrives with its own sheet's gear
   pchange(() => { PARTY.chars.push(c); PARTY.cur = c.id; if (PROMOTE) { PARTY.hire = (PARTY.hire || []).filter(x => x.id !== PROMOTE); PROMOTE = null; } if (allyHalfling(c)) c.play.luck = Math.min(derived(c).luck, c.play.luck + 1);   // joins a halfling's party: +1 Luck
     if (c.race === 'Halfling') PARTY.chars.forEach(o => { if (o !== c && o.play && allyHalfling(o) === c && !PARTY.chars.some(h => h !== c && h !== o && h.race === 'Halfling' && !h.lw && h.play && h.play.cheer !== false)) o.play.luck = Math.min(derived(o).luck, o.play.luck + 1); }); });
