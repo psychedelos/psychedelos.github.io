@@ -764,8 +764,8 @@ function fullTable(t, pick) {
 }
 
 // ---------- index ----------
-// the Backgrounds table only feeds the Character generator, so it isn't listed on its own
-const LISTED = () => TABLES.filter(t => t.title !== 'Backgrounds');
+// every table is listed (Backgrounds too: the generator rolls on it, and it lives here for reference)
+const LISTED = () => TABLES;
 function buildIndex(filter) {
   const q = (filter || '').trim().toLowerCase();
   const box = $('tindex');
@@ -1359,7 +1359,6 @@ function charHtml() {
   const an = c.notes.concat(G.notes, ageNotes(c));
   if (an.length) h += '<div class="chead"><span>Automatic adjustments</span></div><ul class="clist">' + an.map(n => '<li class="cnote">' + esc(n) + '</li>').join('') + '</ul>';
   h += '<div class="cnote">Choose bonus languages equal to your Int mod. Racial traits: Races, p.13.</div>';
-  h += '<details class="full"><summary>Backgrounds table (36 rows)</summary>' + fullTable(T('Backgrounds'), false) + '</details>';
   h += '<div class="ctrls csave"><button class="go" data-act="savechar">Save to party</button><span class="hint">keeps this character on the Party tab to play from</span></div>';
   h += '<div class="ctrls" id="cexport"><button class="chipbtn" data-sheet="classic">Export Classic sheet</button><button class="chipbtn" data-sheet="simple">Export Simple sheet</button></div><div class="cnote" id="cexportMsg"></div>';
   h += rulesHtml(c);
