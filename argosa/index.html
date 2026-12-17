@@ -1357,10 +1357,10 @@ function charHtml() {
     '</span> <span>Dmg ' + esc(w.dmg) + '</span> <span>Crit ' + esc(w.crit) + '</span><div class="hint">Nat 19: ' + esc(w.nat19) + (w.props ? '. ' + esc(w.props) : '') + '</div></div>').join('') + '</div>';
   if (RACE_TRAITS[c.race]) h += '<div class="chead"><span>' + esc(c.race) + ' traits</span><span class="hint">Races p.' + pageOf(RACE_HEAD[c.race], 'races') + '</span></div><ul class="clist">' + RACE_TRAITS[c.race].map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
   // starting gear laid out by the same rules as a saved character (Encumbrance p.55): ready weapons in Battle Gear, armour worn,
-  // the free kit and the rest in the Pack (Battle Gear takes the overflow), very small items in one misc slot
+  // the free kit and the rest in the Pack (Battle Gear takes the overflow), very small items in the Pouch (no slot)
   const SP = startPlay(c), SU = slotUse({ play: SP }), hn = i => { const n = halfNote(c, weaponOf(i.n.split(/ or /i)[0])); return n ? ' <span class="hint">-- ' + n + '</span>' : ''; };
   const gl = p => SP.inv.filter(i => i.place === p).map(i => '<li>' + esc(itemLabel(i)) + ' <span class="hint">' + (p === 'worn' ? 'worn' : SU.cost(i) + (SU.cost(i) > 1 ? ' slots' : ' slot')) + '</span>' + hn(i) + '</li>').join('') +
-    (SP.miscPlace === p ? '<li>Pouch: ' + esc(miscLine({ play: SP })) + ' <span class="hint">1 slot</span></li>' : '');
+    (p === 'pack' && slotUse({ play: SP }).misc ? '<li>Pouch: ' + esc(miscLine({ play: SP })) + ' <span class="hint">no slot</span></li>' : '');
   h += '<div class="chead"><span>Gear</span><span class="hint">battle ' + SU.battle + '/' + battle + ' &middot; pack ' + SU.pack + '/' + pack + ' slots</span></div>' +
     '<div class="psech">Battle Gear</div><ul class="clist">' + gl('battle') + '</ul><div class="psech">Pack Gear</div><ul class="clist">' + gl('pack') + '</ul><div class="psech">Worn</div><ul class="clist">' + gl('worn') + '</ul>' +
     '<div class="cnote">' + esc(c.bg.item) + ' is from the background. Save the character to the party to move, add or use gear.</div>';
@@ -2135,7 +2135,7 @@ function showResult(c, res) { if (res.after) res.after(); else ptoast(res.msg, R
 
 // ---------- gear (Encumbrance p.55) ----------
 // very small items share one Misc slot (GM's option; on, as on the pregens); bundles of five take one slot
-const SMALL = /tinderbox|holy symbol|chalk|candle|bandage|vial|acid|antitoxin|holy water|poison(?!er)|poppy|smelling salts|lotus|\bgem|signet ring|whistle|sealing wax|\bink\b/i;
+const SMALL = /tinderbox|holy symbol|chalk|candle|bandage|vial|acid|antitoxin|holy water|poison(?!er)|poppy|smelling salts|lotus|\bgem|signet ring|whistle|sealing wax|\bink\b|marbles/i;
 const USES = { "healer's kit": 2, 'smelling salts': 2 };   // the book's "comes with two uses / doses"
 let GID = Date.now();
 function mkItem(name, place) {
@@ -2153,7 +2153,8 @@ function slotUse(c) {
   const misc = inv.some(i => i.place === 'misc') || (pl.coins > 0 && pl.coins <= 20);
   const sacks = pl.coins > 20 ? Math.ceil(pl.coins / 200) : 0;
   const cost = i => (i.max && i.unit !== 'uses' && !i.qty) ? 0 : i.slots;   // an empty bundle frees its slot
-  const cnt = p => inv.filter(i => i.place === p).reduce((s, i) => s + cost(i), 0) + (misc && pl.miscPlace === p ? 1 : 0) + (pl.coinPlace === p ? sacks : 0);
+  // the Pouch (the sheet's box for miscellaneous, free-to-carry items) takes no slot
+  const cnt = p => inv.filter(i => i.place === p).reduce((s, i) => s + cost(i), 0) + (pl.coinPlace === p ? sacks : 0);
   return { battle: cnt('battle'), pack: cnt('pack'), misc, sacks, cost };
 }
 // starting gear (step 11): weapons, shield and quiver ready in Battle Gear, armour worn, the free kit and the rest in the
@@ -2169,7 +2170,6 @@ function startPlay(c) {
     const it = pl.inv[k];
     if (it.place === 'pack' && slotUse(tmp).battle + it.slots <= D.battle) it.place = 'battle';
   }
-  if (slotUse(tmp).pack > D.pack && slotUse(tmp).battle < D.battle) pl.miscPlace = 'battle';
   return pl;
 }
 // AC from what is worn and carried: best worn armour, a shield in Battle Gear (Armour and Shields p.61)
@@ -2197,8 +2197,8 @@ function gearForSheet(c) {
   const pl = c.play || startPlay(c), tmp = c.play ? c : Object.assign({}, c, { play: pl }), u = slotUse(tmp);
   const lines = p => pl.inv.filter(i => i.place === p).map(sheetLine)
     .concat(u.sacks && pl.coinPlace === p ? ['Coin sacks (' + u.sacks + ')'] : []);
-  // the sheet's Pouch box holds the misc bundle (p.55: one slot of very small items)
-  const pouch = u.misc ? miscLine(tmp) + ' (1 slot' + (pl.miscPlace === 'battle' ? ', Battle Gear' : '') + ')' : '';
+  // the sheet's Pouch box: miscellaneous, free-to-carry items (no slot)
+  const pouch = u.misc ? miscLine(tmp) : '';
   return { pl, pouch, battle: lines('battle'), pack: lines('pack'), worn: pl.inv.filter(i => i.place === 'worn').map(i => i.n),
     weapons: pl.inv.filter(i => i.place !== 'misc' && weaponOf(i.n.split(/ or /i)[0])).map(i => i.n) };
 }
@@ -2955,15 +2955,13 @@ function gearHtml(c, D, u) {
     const its = pl.inv.filter(i => i.place === p);
     return '<div class="psec"><div class="psech">' + title + '</div>' + its.map(row).join('') + (extra || '') + (its.length || extra ? '' : '<div class="hint">Empty</div>') + '</div>';
   };
-  const miscRow = place => u.misc && pl.miscPlace === place ? '<div class="pitem"><button class="pin" data-act="misc">Pouch <span class="hint">1 slot</span></button>' +
-    (OPEN === 'misc' ? '<div class="pacts"><button class="chipbtn" data-act="miscto" data-p="' + (place === 'pack' ? 'battle' : 'pack') + '">To ' + (place === 'pack' ? 'Battle' : 'Pack') + '</button></div>' : '') + '</div>' : '';
   const sackRow = place => u.sacks && pl.coinPlace === place ? '<div class="pitem"><button class="pin" data-act="sacks">Coin sacks (' + pl.coins + ' sp) <span class="hint">' + u.sacks + (u.sacks > 1 ? ' slots' : ' slot') + '</span></button>' +
     (OPEN === 'sacks' ? '<div class="pacts"><button class="chipbtn" data-act="sackto" data-p="' + (place === 'pack' ? 'battle' : 'pack') + '">To ' + (place === 'pack' ? 'Battle' : 'Pack') + '</button></div>' : '') + '</div>' : '';
-  h += sect('battle', 'Battle Gear ' + u.battle + '/' + D.battle + (u.battle > D.battle ? ' <b class="over">over</b>' : ''), miscRow('battle') + sackRow('battle'));
-  h += sect('pack', 'Pack Gear ' + u.pack + '/' + D.pack + (u.pack > D.pack ? ' <b class="over">over</b>' : ''), miscRow('pack') + sackRow('pack'));
+  h += sect('battle', 'Battle Gear ' + u.battle + '/' + D.battle + (u.battle > D.battle ? ' <b class="over">over</b>' : ''), sackRow('battle'));
+  h += sect('pack', 'Pack Gear ' + u.pack + '/' + D.pack + (u.pack > D.pack ? ' <b class="over">over</b>' : ''), sackRow('pack'));
   const mi = pl.inv.filter(i => i.place === 'misc');
-  // the pouch's own section: its small items and up to 20 sp (p.55)
-  if (mi.length || (pl.coins > 0 && pl.coins <= 20)) h += '<div class="psec"><div class="psech">Pouch</div>' + mi.map(row).join('') +
+  // the pouch's own section: miscellaneous, free-to-carry items and up to 20 sp; no slot
+  if (mi.length || (pl.coins > 0 && pl.coins <= 20)) h += '<div class="psec"><div class="psech">Pouch (no slot)</div>' + mi.map(row).join('') +
     (pl.coins > 0 && pl.coins <= 20 ? '<div class="pitem"><div class="pin">' + pl.coins + ' sp</div></div>' : '') + '</div>';
   h += sect('worn', 'Worn (no slots)');
   // a mount's saddlebags: 20 slots (Encumbrance p.55); not part of your own slots
