@@ -426,7 +426,7 @@
   .pattr { background:var(--panel); border:1px solid var(--line); border-radius:10px; color:var(--fg); font:inherit; padding:6px 4px; cursor:pointer; display:flex; flex-direction:column; align-items:center; }
   .pattr.lit { border-color:var(--accent); background:var(--sel); box-shadow:0 0 0 1px var(--accent) inset; }
   /* anything that rolls dice wears the accent border, in every theme */
-  #partyBody [data-act="roll"], #partyBody [data-act="init"], #partyBody [data-act="death"], #partyBody [data-act="skill"], #partyBody [data-act="pskill"], #partyBody [data-act="watk"], #partyBody [data-act="wthr"], #partyBody [data-act="wdmg"], #partyBody [data-act="wxtra"], #partyBody [data-act="ddm"], #partyBody [data-act="cast"], #partyBody [data-act="perabil"], #partyBody [data-act="catk"], #partyBody [data-act="cdmg"], #partyBody [data-act="cluck"], #partyBody [data-act="cdeath"], #partyBody [data-act="cmorale"], #partyBody [data-act="hatk"], #partyBody [data-act="hdmg"], #partyBody [data-act="hmorale"], #partyBody [data-act="hdeath"], #partyBody [data-act="injroll"], #partyBody [data-act="srrr"], #partyBody [data-act="srkit"], #partyBody [data-act="castddm"], #partyBody [data-act="castrr"], #partyBody [data-act="fortune"] { border-color:var(--accent) !important; border-width:1.5px; }
+  #partyBody [data-act="roll"], #partyBody [data-act="init"], #partyBody [data-act="eatk"], #partyBody [data-act="ehd"], #partyBody [data-act="eagain"], #partyBody [data-act="edmg"], #partyBody [data-act="edmgx"], #partyBody [data-act="death"], #partyBody [data-act="skill"], #partyBody [data-act="pskill"], #partyBody [data-act="watk"], #partyBody [data-act="wthr"], #partyBody [data-act="wdmg"], #partyBody [data-act="wxtra"], #partyBody [data-act="ddm"], #partyBody [data-act="cast"], #partyBody [data-act="perabil"], #partyBody [data-act="catk"], #partyBody [data-act="cdmg"], #partyBody [data-act="cluck"], #partyBody [data-act="cdeath"], #partyBody [data-act="cmorale"], #partyBody [data-act="hatk"], #partyBody [data-act="hdmg"], #partyBody [data-act="hmorale"], #partyBody [data-act="hdeath"], #partyBody [data-act="injroll"], #partyBody [data-act="srrr"], #partyBody [data-act="srkit"], #partyBody [data-act="castddm"], #partyBody [data-act="castrr"], #partyBody [data-act="fortune"] { border-color:var(--accent) !important; border-width:1.5px; }
   #partyBody .pattr.skd { border-color:var(--line) !important; }
   .pattr.luckt i { color:var(--accent); }
   .pattr.skd { opacity:.55; }
@@ -473,6 +473,8 @@
   div.ab { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-bottom:6px; }
   .ab + .seg { margin:-2px 0 8px; }
   details.ab .cell { margin-top:6px; font-size:.92rem; }
+  .eatk .eres { margin:8px 0; } .eatk .eres .bad { color:var(--no); } .eatk .eres .good { color:var(--yes, var(--accent)); }
+  .eatk .ehd .chipbtn { min-width:44px; }
   .callout { border-left:3px solid var(--accent); background:var(--bg); border-radius:6px; padding:6px 10px; margin:8px 0; }
   .callout .ctitle { font-weight:600; margin-bottom:2px; }
   .callout p { margin:4px 0; }
@@ -2420,6 +2422,45 @@ function allyHalfling(c) {
   if (!c || !c.play || c.lw || typeof PARTY === 'undefined' || !PARTY.chars) return null;
   return PARTY.chars.find(h => h !== c && h.id !== c.id && h.race === 'Halfling' && !h.lw && h.play && h.play.cheer !== false) || null;
 }   // the skill lit for a check: { n, adv }
+// ---------- an enemy attacks a PC (tap AC): d20 + HD (max +12; bosses may exceed, GM's call) vs AC (p.166); on a hit, pick the damage ----------
+let EATK = null;   // { id, hd, boss, mode, res: { r0, r1, r, bonus, tot, hit, crit, nat19, fumble, fortune }, dmg: { e, n, dr, take }, took }
+const EDICE = ['1d3', '1d4', '1d6', '1d8', '1d10', '1d12', '2d4', '2d6', '2d8', '2d10', '3d6'];
+const maxExpr = e => { const m = String(e).replace(/\s/g, '').match(/^(\d*)d(\d+)([+-]\d+)?$/i); return m ? (+m[1] || 1) * +m[2] + (+m[3] || 0) : null; };
+function eatkRoll(c, D) {
+  const E = EATK, bonus = E.boss ? E.hd : Math.min(E.hd, 12), r0 = rnd(20), r1 = E.mode ? rnd(20) : 0, r = E.mode > 0 ? Math.max(r0, r1) : E.mode < 0 ? Math.min(r0, r1) : r0;
+  const tot = r + bonus, crit = r === 20, hit = crit || (r !== 1 && tot >= D.ac);
+  // Lone Wolf: every hit rolls the Fortune die -- Sun negates it, Skull counterstrikes (the hit still lands), blank nothing
+  const f = hit && c.lw ? rnd(6) : 0, fortune = !f ? '' : f <= 2 ? 'sun' : f <= 4 ? 'skull' : 'nil';
+  E.res = { r0, r1, r, bonus, tot, hit, crit, nat19: r === 19, fumble: r === 1, fortune }; E.dmg = null; E.took = null;
+  logIt(c.name + ': enemy attack (HD ' + (E.hd || '<1') + ')', 'd20 ' + r + ' + ' + bonus + ' = ' + tot + ' vs AC ' + D.ac + ': ' + (crit ? 'critical hit' : hit ? 'hit' : 'miss') + (fortune ? ', Fortune die: ' + fortune : ''), 'Party');
+}
+function eatkHtml(c, D) {
+  const E = EATK, pl = c.play, R = E.res, chip = (act, v, lab, on) => '<button class="chipbtn' + (on ? ' on' : '') + '" data-act="' + act + '" data-v="' + v + '">' + lab + '</button>';
+  let h = '<div class="psr eatk"><div class="chead"><span>Enemy attacks &middot; AC ' + D.ac + '</span><button data-act="eclose">Close</button></div>' +
+    '<div class="seg wgrip">' + [[0, 'Normal'], [1, 'Advantage'], [-1, 'Disadvantage']].map(([v, l]) => '<button data-act="emode" data-v="' + v + '" class="' + (E.mode === v ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' +
+    '<div class="hint">Enemies attack at disadvantage while you Dodge. Tap the attacker\'s HD to roll: d20 + HD (max +12) vs your AC.</div>' +
+    '<div class="pskills ehd">' + chip('ehd', 0, '&lt;1', R && E.hd === 0) + Array.from({ length: E.boss ? 20 : 12 }, (_, i) => chip('ehd', i + 1, i + 1, R && E.hd === i + 1)).join('') + chip('eboss', 1, 'Boss: no cap', E.boss) + '</div>';
+  if (R) {
+    const D2 = R.r1 ? ' (' + R.r0 + ' and ' + R.r1 + ')' : '';
+    h += '<div class="eres"><div>d20 ' + R.r + D2 + ' + ' + R.bonus + ' = <b>' + R.tot + '</b> vs AC ' + D.ac + ': <b class="' + (R.hit ? 'bad' : 'good') + '">' + (R.crit ? 'CRITICAL HIT' : R.hit ? 'HIT' : 'MISS') + '</b></div>' +
+      (R.crit ? '<div class="hint">Natural 20: maximum damage (p.79).</div>' : '') +
+      (R.nat19 ? '<div class="hint">Natural 19: apply the attacker\'s Nat 19 effect (its entry, or its weapon p.58).</div>' : '') +
+      (R.fumble ? '<div class="hint">Natural 1, a fumble: if you\'re in melee with it, you get a free attack (p.79).</div>' : '') +
+      (R.fortune === 'sun' ? '<div class="hint">Fortune die: Sun -- the attack is parried, evaded or negated.</div>' : R.fortune === 'skull' ? '<div class="hint">Fortune die: Skull -- you counterstrike, standard damage to the attacker; the hit still lands.</div>' : R.fortune === 'nil' ? '<div class="hint">Fortune die: blank -- no special effect.</div>' : '') + '</div>';
+    if (R.hit && R.fortune !== 'sun' && !E.took) {
+      if (!E.dmg) h += '<div class="hint">' + (R.crit ? 'Pick its damage: you take the maximum.' : 'Pick its damage to roll it.') + '</div><div class="pskills">' + EDICE.map(d => chip('edmg', d, d, false)).join('') + '</div>' +
+        '<div class="ctrls"><input class="tin" id="edmgx" placeholder="Other, eg 2d6+2" autocomplete="off" spellcheck="false" style="flex:1;min-width:0"><button class="chipbtn" data-act="edmgx">Roll</button></div>';
+      else {
+        const G = E.dmg;
+        h += '<div class="eres">Damage ' + esc(G.e) + ': ' + (R.crit ? 'max ' : '') + '<b>' + G.n + '</b>' + (G.dr ? ' &minus; ' + G.dr + ' damage reduction = <b>' + G.take + '</b>' : '') + '</div>' +
+          '<div class="ctrls"><button class="go" data-act="etake">Take ' + G.take + ' damage</button>' + (shieldReady(c) && !pl.shield ? '<button class="chipbtn" data-act="shield">Negate with shield</button>' : '') + '<button class="chipbtn" data-act="edmgre">Change</button></div>';
+      }
+    }
+    if (E.took) h += '<div class="eres">' + esc(E.took) + '</div>';
+    h += '<div class="ctrls"><button class="chipbtn" data-act="eagain">Next attack (HD ' + (E.hd || '&lt;1') + ')</button></div>';
+  }
+  return h + '</div>';
+}
 let RESTPICK = null, KITUSED = {};   // KITUSED: healers who have treated someone this Short Rest (one patient each, p.89)
 // daily limits: same spell (Int mod) / same Spell like Blessing (Will mod) per day, Artificer uses (Int mod) per day
 const kitOf = o => o.play.inv.find(i => /healer'?s kit/i.test(i.n) && (i.qty == null || i.qty > 0));
@@ -2589,7 +2630,8 @@ function drawParty() {
   const items = gearForSheet(c).weapons;
   h += '<div class="derived">' + [['AC', D.ac], ['Initiative', initText(c, D.init, items)], ['Death save', D.death + (c.race === 'Half-Skorn' || ufTier(c, 'Iron Grit') >= 3 ? ' (+2)' : '')],
     ['Melee', sgn(D.melee)], ['Ranged', sgn(D.ranged)], ['Slots', u.battle + u.pack + ' / ' + Math.max(10, curA(c, 'Str'))]].concat(D.dr ? [['Damage red.', D.dr]] : [], RULES.ddm20 ? [['DDM', 'd20']] : [])
-    .map(([k, v]) => k === 'Initiative' || k === 'Death save' ? '<button class="dstat dtap" data-act="' + (k === 'Initiative' ? 'init' : 'death') + '"><small>' + k + '</small><span>' + v + '</span></button>' : '<div class="dstat"><small>' + k + '</small><span>' + v + '</span></div>').join('') + '</div>';
+    .map(([k, v]) => k === 'Initiative' || k === 'Death save' || k === 'AC' ? '<button class="dstat dtap" data-act="' + (k === 'Initiative' ? 'init' : k === 'AC' ? 'eatk' : 'death') + '"><small>' + k + '</small><span>' + v + '</span></button>' : '<div class="dstat"><small>' + k + '</small><span>' + v + '</span></div>').join('') + '</div>';
+  if (EATK && EATK.id === c.id) h += eatkHtml(c, D);
   // attributes: tap to roll a check
   const skA = SKARM ? skillAttrs(c, SKARM.n) : null;
   h += '<div class="chead"><span>Attributes</span><button data-act="adj" class="' + (ADJ ? 'on' : '') + '">' + (ADJ ? 'Done' : 'Change scores') + '</button></div><div class="hint">' + (ADJ ? 'Use &minus;/+ for lost or regained points; Luck is on its tracker above.' :
@@ -3088,7 +3130,8 @@ $('p-party').addEventListener('click', async e => {
   if (a === 'shield') {   // negating a hit destroys the shield (Shields p.61); a magical or adamantine one survives, spent until repaired (50 sp)
     const sh = pl.inv.find(i => i.place === 'battle' && /shield/i.test(i.n)); if (!sh) return;
     if (/magic|adamantine|\+\d+ shield/i.test(sh.n)) { pchange(() => { pl.shield = !pl.shield; }); return ptoast(pl.shield ? sh.n + ': hit negated. Not destroyed; can\'t negate again until repaired (50 sp, p.61)' : sh.n + ': repaired'); }
-    if (ufTier(c, 'Shieldmaiden') >= 3 && !pl.shieldNeg) { pchange(() => { pl.shieldNeg = 1; }); return ptoast('Hit negated. Shieldmaiden: the shield can negate one more before it is destroyed.', ROLLMS); }
+    if (ufTier(c, 'Shieldmaiden') >= 3 && !pl.shieldNeg) { if (EATK && EATK.id === c.id && EATK.res && EATK.dmg) EATK.took = 'Negated by your shield (Shieldmaiden: it can negate one more).'; pchange(() => { pl.shieldNeg = 1; }); return ptoast('Hit negated. Shieldmaiden: the shield can negate one more before it is destroyed.', ROLLMS); }
+    if (EATK && EATK.id === c.id && EATK.res && EATK.dmg) EATK.took = 'Negated by your shield, which is destroyed.';
     pchange(() => { pl.inv.splice(pl.inv.indexOf(sh), 1); pl.shield = false; pl.shieldNeg = 0; });
     return ptoast('Hit negated: the shield is destroyed (p.61). AC ' + derived(c).ac + '. Undo if that was a mistake.', ROLLMS);
   }
@@ -3155,6 +3198,25 @@ $('p-party').addEventListener('click', async e => {
   if (a === 'ufper') { const k0 = b.dataset.k; const on = !(pl.advUsed || {})[k0];
     if (on) logIt(c.name + ': ' + k0.replace(/^uf:/, ''), 'used (once per adventure)', 'Party');
     return pchange(() => { pl.advUsed = pl.advUsed || {}; if (on) pl.advUsed[k0] = 1; else delete pl.advUsed[k0]; }); }
+  if (a === 'eatk') { EATK = EATK && EATK.id === c.id ? null : { id: c.id, hd: 1, boss: false, mode: 0, res: null }; return drawParty(); }
+  if (EATK && EATK.id === c.id) {
+    const D = derived(c);
+    if (a === 'eclose') { EATK = null; return drawParty(); }
+    if (a === 'emode') { EATK.mode = +b.dataset.v; return drawParty(); }
+    if (a === 'eboss') { EATK.boss = !EATK.boss; if (!EATK.boss && EATK.hd > 12) EATK.hd = 12; return drawParty(); }
+    if (a === 'ehd' || a === 'eagain') { if (a === 'ehd') EATK.hd = +b.dataset.v; eatkRoll(c, D); return drawParty(); }
+    if (a === 'edmg' || a === 'edmgx') {
+      const e = a === 'edmg' ? b.dataset.v : ($('edmgx').value || '').trim(); if (!e) return;
+      let n; if (EATK.res.crit) { n = maxExpr(e); if (n == null) return ptoast('Use dice like 2d6+2.'); } else { try { n = rollExpr(e).total; } catch (er) { n = null; } if (n == null || isNaN(n)) return ptoast('Use dice like 2d6+2.'); }
+      // damage reduction: Armour Master 2 in armour (min 1, p.45) or the variant armour DR (the book gives no minimum)
+      const dr = D.dr || 0, am = ufTier(c, 'Armour Master') && armourKind(c) > 0, take = dr ? Math.max(am ? 1 : 0, n - dr) : n;
+      EATK.dmg = { e, n, dr, take }; return drawParty(); }
+    if (a === 'edmgre') { EATK.dmg = null; return drawParty(); }
+    if (a === 'etake') { const t = EATK.dmg.take, was = pl.hp;
+      EATK.took = 'Took ' + t + ' damage: HP ' + was + ' \u2192 ' + Math.max(0, was - t) + '.';
+      logIt(c.name + ': took ' + t + ' damage', 'HP ' + was + ' -> ' + Math.max(0, was - t), 'Party');
+      return pchange(() => { pl.hp = Math.max(0, pl.hp - t); }); }
+  }
   if (a === 'fortune') { const t = fortuneHit(); ptoast(t, ROLLMS); logIt(c.name + ': hit taken', t, 'Party'); return drawParty(); }
   if (a === 'adj') { ADJ = !ADJ; return drawParty(); }
   if (a === 'attr') { const at = b.dataset.a, d = +b.dataset.d; return pchange(() => withMax([c], () => { c.user[at] += d;
