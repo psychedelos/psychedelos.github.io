@@ -2541,7 +2541,7 @@ function drawParty() {
   const HR = PARTY.hire || [], hc = HR.find(x => x.id === PARTY.cur), ctx = c || (hc && PARTY.chars.find(x => x.id === hc.emp)) || null;
   const myH = HR;   // they sign on with the party (p.156): every PC sees them all
   let h = '<div class="ctrls">' + PARTY.chars.map(x => '<button class="chipbtn' + (c && x.id === c.id ? ' on' : '') + '" data-act="pick" data-id="' + x.id + '">' + esc(fullName(x)) + '</button>').join('') +
-    '<button class="chipbtn pnew' + (PLUSMENU ? ' on' : '') + '" data-act="plus" aria-label="New" title="New">+</button></div>' +
+    '<button class="chipbtn pnew' + (PLUSMENU ? ' on' : '') + '" data-act="plus" aria-label="New character" title="New character">+</button></div>' +
     (PLUSMENU ? '<div class="psr pplus"><div class="ctrls"><button class="chipbtn" data-act="new">New character</button>' + (ctx ? '<button class="chipbtn" data-act="recruit">Recruit hirelings for ' + esc(ctx.name) + '</button>' : '') + '<button class="chipbtn" data-act="pregens">Pregens</button></div></div>' : '') +
     // the hireling row belongs to one PC: the one on screen (or, on a hireling's sheet, their employer); none if they have none
     (myH.length ? '<div class="divl">Party hirelings</div><div class="ctrls hrow">' + myH.map(x => '<button class="chipbtn hchip' + (hc && x.id === hc.id ? ' on' : '') + '" data-act="pick" data-id="' + x.id + '">' + ICON_TORCH + ' ' + esc(x.name) + '</button>').join('') + '</div>' : '') +
@@ -3093,7 +3093,7 @@ $('p-party').addEventListener('click', async e => {
     const x = (PARTY.hire || []).find(y => y.id === b.dataset.h); if (!x) return; PROMOTE = x.id; openCharacter();
     CH.name = x.name.split(' ')[0]; CH.surname = x.name.split(' ').slice(1).join(' '); drawCharacter();
     return ptoast('Make ' + x.name + ' a 1st level character, then Save to party: they leave the hirelings.', 9000); }
-  if (a === 'plus') { PLUSMENU = !PLUSMENU; return drawParty(); }
+  if (a === 'plus') { PLUSMENU = false; PROMOTE = null; return openCharacter(); }   // + goes straight to the generator (pregens are in Tables, recruiting on the Hirelings tab)
   if (a === 'new') { PLUSMENU = false; PROMOTE = null; return openCharacter(); }
   if (a === 'pregens') { PLUSMENU = false; drawParty(); showTab('tables'); return; }
   if (a === 'recruit') {   // the recruiting box sits at the bottom of the recruiter's Hirelings tab
