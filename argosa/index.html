@@ -2135,7 +2135,8 @@ function showResult(c, res) { if (res.after) res.after(); else ptoast(res.msg, R
 
 // ---------- gear (Encumbrance p.55) ----------
 // very small items share one Misc slot (GM's option; on, as on the pregens); bundles of five take one slot
-const SMALL = /tinderbox|holy symbol|chalk|candle|bandage|vial|acid|antitoxin|holy water|poison(?!er)|poppy|smelling salts|lotus|\bgem|signet ring|whistle|sealing wax|\bink\b|marbles/i;
+// starts in the Pouch: small, free-to-carry things (flavour and background items included); anything can be moved there
+const SMALL = /tinderbox|holy symbol|chalk|candle|bandage|vial|acid|antitoxin|holy water|poison(?!er)|poppy|smelling salts|lotus|\bgem|signet ring|whistle|sealing wax|\bink\b|marbles|secret pocket|cheese|spice jar|wine flask|lucky coin|garlic|lockpicks|\bmap\b|deck of cards|parchment|hand bell/i;
 const USES = { "healer's kit": 2, 'smelling salts': 2 };   // the book's "comes with two uses / doses"
 let GID = Date.now();
 function mkItem(name, place) {
