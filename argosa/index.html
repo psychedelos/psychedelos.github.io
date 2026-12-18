@@ -248,7 +248,7 @@
     <details class="rules">
       <summary>How the Bones are read</summary>
       <div class="legend" id="legend"></div>
-      <p>Yes and No cancel each other out. Exception: if the Judgment die is opposed by just one Twin of Fate, Judgment breaks the tie and that Fate die is ignored. A single result is an ordinary answer; a double is greater or more definitive; a triple is extreme or exaggerated.</p>
+      <p>Yes and No cancel each other out. Exception: if the Judgment die is opposed by one Twin of Fate and the other is blank, Judgment breaks the tie and that Fate die is ignored. A single result is an ordinary answer; a double is greater or more definitive; a triple is extreme or exaggerated.</p>
       <p>Sun on the Fortune die adds a benefit or advantage for the PCs; Skull adds a complication, setback or disadvantage; blank adds nothing.</p>
       <p><b>Likely / unlikely:</b> if any die shows the answer you judged unlikely, reroll one of them, once. If the Judgment die shows it, the Judgment die must be the one rerolled.</p>
       <p>Dice: Judgment 3 Yes / 3 No. Each Twin 2 Yes / 2 No / 2 blank. Fortune 2 Sun / 2 Skull / 2 blank.</p>
@@ -3658,9 +3658,10 @@ function interpret(d) {
   const twins = [d[1], d[2]];
   const ignored = [];
   const oppTwins = twins.map((t, k) => t === opp ? k : -1).filter(k => k >= 0);
-  if (oppTwins.length === 1) {
+  // Judgment is only a tie breaker: one Twin against it and the other blank. Otherwise Yes and No cancel.
+  if (oppTwins.length === 1 && twins.includes('-')) {
     ignored.push(oppTwins[0] + 1);
-    notes.push(`Judgment (${faceName(0, J)}) is opposed by one Twin, so it breaks the tie and that Fate die is ignored.`);
+    notes.push(`Judgment (${faceName(0, J)}) is tied with one Twin (the other is blank), so Judgment breaks the tie and that Fate die is ignored.`);
   }
   let yes = 0, no = 0;
   [J, ...twins].forEach((v, idx) => {
