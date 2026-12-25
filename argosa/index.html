@@ -2818,19 +2818,47 @@ function rollHireling(kind) {
     fee: merc ? 10 : 3, hpMax: null, hp: null, ac: null, hit: null, will: null, con: null, adv: [], deathUsed: false };
 }
 const rollHireling2 = kind => { const H = rollHireling(kind); hireStats(H); return H; };
+// an added hireling (Max): someone who joins without recruiting -- no Leadership check, no 2d10 sp; unpaid until you start paying them
+// (the book's nearest case: Carousing 87-88, hirelings who work for free for a week, then are paid as normal)
+const hKind = x => x.kind === 'merc' ? 'Mercenary' : x.kind === 'nc' ? 'Non-combatant' : 'Other';
+const hWage = x => x.unpaid ? 'Unpaid' : (x.fee || 0) + ' sp/day';
+function addHireling(by, how, name) {
+  let H;
+  if (how === 'roll') H = rollHireling2('');
+  else {
+    H = { id: 'h' + Date.now().toString(36) + (++GID), name: name || (() => { const t = T('Names'), o = t && rollOnce(t); return o && o.r ? plain(o.r.c.join(' ')).replace(/\s*\(.*?\)/g, '') : 'Ally'; })(),
+      kind: how, bg: '', personality: '', trait: '', catchphrase: '', fee: 0,
+      // the gear in the bestiary entry: Guard AC 14 (chain, shield), sword 1d8+1; Commoner AC 10, knife 1d4
+      gear: how === 'merc' ? 'Longsword, medium armour (chain), shield' : how === 'nc' ? 'Knife, no armour' : '', hpMax: null, hp: null, ac: null, hit: null, will: null, con: null, adv: [], deathUsed: false };
+    if (how === 'other') H.src = 'custom'; else hireStats(H);   // Other: blank stats to fill in, like a custom animal
+  }
+  if (name) H.name = name;
+  Object.assign(H, { unpaid: true, fee: 0, emp: by.id });
+  return H;
+}
 function hiresHtml(c) {
   const hs = (PARTY.hire || []).filter(x => x.emp === c.id), day = hs.reduce((t, x) => t + (x.fee || 0), 0);
   // with no hirelings the recruiting box is open, and stays open until someone is hired
   if (!hs.length && (!RECRUIT || RECRUIT.by !== c.id)) RECRUIT = { by: c.id, want: '' };
-  return '<div class="chead"><span>Hirelings</span>' + (hs.length ? '<button data-act="recruit" class="' + (RECRUIT ? 'on' : '') + '">' + (RECRUIT ? 'Close' : 'Recruit') + '</button>' : '') + '</div>' +
-    (hs.length ? '<div class="ctrls"><span class="hint">Wages: ' + day + ' sp a day for all.</span><button class="chipbtn" data-act="paydayall">Pay everyone 1 day</button></div>' : '') +
-    (hs.length ? hs.map(x => '<div class="cwep"><div><b>' + esc(x.name) + '</b> <span class="ctag">' + (x.kind === 'merc' ? 'Mercenary' : 'Non-combatant') + ' &middot; ' + esc(x.bg) + ' &middot; ' + x.fee + ' sp/day</span></div>' +
+  return '<div class="chead"><span>Hirelings</span>' + (hs.length ? '<button data-act="recruit" class="' + (RECRUIT ? 'on' : '') + '">' + (RECRUIT ? 'Close' : 'Recruit / Add') + '</button>' : '') + '</div>' +
+    (day ? '<div class="ctrls"><span class="hint">Wages: ' + day + ' sp a day for all' + (hs.some(x => x.unpaid) ? ' (unpaid ones skipped)' : '') + '.</span><button class="chipbtn" data-act="paydayall">Pay everyone 1 day</button></div>' : '') +
+    (hs.length ? hs.map(x => '<div class="cwep"><div><b>' + esc(x.name) + '</b> <span class="ctag">' + [hKind(x), x.bg ? esc(x.bg) : '', hWage(x)].filter(Boolean).join(' &middot; ') + '</span></div>' +
       '<div class="hint">' + (x.hpMax != null ? 'HP ' + (x.hp == null ? x.hpMax : x.hp) + '/' + x.hpMax + '. ' : '') + esc(x.gear || '') + '</div><div class="ctrls"><button class="chipbtn" data-act="pick" data-id="' + x.id + '">Open sheet</button></div></div>').join('')
       : (RECRUIT ? '' : '<div class="hint">None working for ' + esc(c.name) + '. Recruit during Downtime (p.156).</div>')) + (RECRUIT ? recruitHtml() : '');
 }
 function recruitHtml() {
   const R = RECRUIT, by = PARTY.chars.find(x => x.id === R.by);
-  let h = '<div class="psr"><b>' + esc(by ? by.name : '') + ' recruits hirelings</b> (Downtime, p.156)' +
+  const modeSeg = '<div class="seg wgrip">' + [['recruit', 'Recruit'], ['add', 'Add']].map(([v, t]) => '<button data-act="rmode" data-v="' + v + '" class="' + ((R.mode || 'recruit') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div>';
+  if (R.mode === 'add') {
+    const k = R.akind || 'roll';
+    return '<div class="psr">' + modeSeg + '<b>Add a hireling for ' + esc(by ? by.name : '') + '</b>' +
+      '<div class="hint">Someone who joins without recruiting: no Leadership check, no 2d10 sp. They start unpaid; start paying them from their sheet.</div>' +
+      '<div class="seg wgrip">' + [['roll', 'Roll one'], ['merc', 'Mercenary'], ['nc', 'Non-combatant'], ['other', 'Other']].map(([v, t]) => '<button data-act="rakind" data-v="' + v + '" class="' + (k === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div>' +
+      '<div class="hint">' + (k === 'roll' ? 'A random hireling, as recruiting makes them: name, background, trait and gear.' : k === 'merc' ? 'The bestiary\'s Guard stats (it covers mercenaries).' : k === 'nc' ? 'The bestiary\'s Commoner stats (it covers non-combatants).' : 'Blank stats: fill in what your GM gives them.') + '</div>' +
+      '<div class="ctrls">' + (k === 'roll' ? '' : '<input class="tin" id="raname" placeholder="Name (blank: random)" value="' + esc(R.aname || '') + '" autocomplete="off" spellcheck="false" style="flex:1;min-width:0">') + '<button class="go" data-act="radd">Add</button>' +
+      ((PARTY.hire || []).some(x => x.emp === R.by) ? '<button class="chipbtn" data-act="rclose">Cancel</button>' : '') + '</div></div>';
+  }
+  let h = '<div class="psr">' + modeSeg + '<b>' + esc(by ? by.name : '') + ' recruits hirelings</b> (Downtime, p.156)' +
     '<div class="seg wgrip">' + [['', 'Either'], ['merc', 'Mercenaries'], ['nc', 'Non-combatants']].map(([v, t]) => '<button data-act="rwant" data-v="' + v + '" class="' + (R.want === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div>' +
     '<div class="hint">1d3 days and 2d10 sp; up to 1d3 + Cha mod are available; a Cha (Leadership) check signs them on. Either: an even chance of each kind; or go out of your way for one kind. Fees are the GM\'s (about 10 sp a day for mercenaries, 3 for non-combatants).</div>';
   const none = !(PARTY.hire || []).some(x => x.emp === R.by);
@@ -2867,21 +2895,23 @@ const ICON_PEN = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="t
 function hirelingHtml(H) {
   const emp = PARTY.chars.find(x => x.id === H.emp), ws = (H.gear || '').split(/[,.]\s*/).map(x => x.replace(/^(plus an? |\d+d\d+(?:\+\d+)?\s*)/i, '').replace(/^./, m => m.toUpperCase()).trim()).filter(x => weaponOf(x));
   let h = '<div class="pnamerow">' + (HNAME === H.id ? '<input class="cname cnamein hnamein" value="' + esc(H.name) + '" aria-label="Hireling name" autocomplete="off" spellcheck="false"><button class="chipbtn" data-act="hnamedone">Done</button>'
-    : '<div class="cname">' + esc(H.name) + '</div><button class="chipbtn hnameb" data-act="hname" aria-label="Rename">' + ICON_PEN + '</button>') + undoHtml() + '</div><div class="cline"><b>' + (H.kind === 'merc' ? 'Mercenary' : 'Non-combatant') + '</b> &middot; ' + esc(H.bg) + ' &middot; ' + H.fee + ' sp/day</div>' +
+    : '<div class="cname">' + esc(H.name) + '</div><button class="chipbtn hnameb" data-act="hname" aria-label="Rename">' + ICON_PEN + '</button>') + undoHtml() + '</div><div class="cline"><b>' + hKind(H) + '</b>' + (H.bg ? ' &middot; ' + esc(H.bg) : '') + ' &middot; ' + hWage(H) + '</div>' +
     '<div class="ctrls"><span class="hint">Works for:</span>' + PARTY.chars.map(x => '<button class="chipbtn' + (H.emp === x.id ? ' on' : '') + '" data-act="hemp" data-id="' + x.id + '">' + esc(x.name) + '</button>').join('') + '</div>' +
     '<div class="hint">The PC whose Luck can buy a Death save, and whom a henchman stays loyal to (p.156, p.159).</div>';
   if (H.hpMax != null) h += '<div class="ctrk"><span class="pxpl">HP</span><div class="stepper"><button data-act="hhp" data-d="-1" aria-label="minus">&minus;</button><span>' + (H.hp == null ? H.hpMax : H.hp) + '<i>/' + H.hpMax + '</i></span><button data-act="hhp" data-d="1" aria-label="plus">+</button></div></div>';
-  h += '<div class="hint">Stats from the bestiary\'s ' + (H.src === 'Guard' ? '<b>Guard</b> (it covers mercenaries; HD 1, Str 13)' : '<b>Commoner</b> (it covers non-combatants: torch bearers, porters...; HD 1d6 hp, attack +0 taken from under 1 HD)') +
-    '; AC from their gear. Change any number your GM sets differently.</div><div class="cform">' + [['hpMax', 'HP'], ['ac', 'AC'], ['hit', 'Hit +'], ['will', 'Will'], ['con', 'Con'], ['luck', 'Luck']].map(([f, ph]) =>
+  h += '<div class="hint">' + (H.src === 'custom' ? 'Fill in the stats your GM gives them.' : 'Stats from the bestiary\'s ' + (H.src === 'Guard' ? '<b>Guard</b> (it covers mercenaries; HD 1, Str 13)' : '<b>Commoner</b> (it covers non-combatants: torch bearers, porters...; HD 1d6 hp, attack +0 taken from under 1 HD)') +
+    '; AC from their gear. Change any number your GM sets differently.') + '</div><div class="cform">' + [['hpMax', 'HP'], ['ac', 'AC'], ['hit', 'Hit +'], ['will', 'Will'], ['con', 'Con'], ['luck', 'Luck']].concat(H.src === 'custom' ? [['str', 'Str']] : []).map(([f, ph]) =>
     '<label class="hlab"><span>' + ph + '</span><input class="tin hfield" data-f="' + f + '" type="number" inputmode="numeric" placeholder="' + ph + '" value="' + (H[f] == null ? '' : H[f]) + '"></label>').join('') + '</div>' +
     (H.ac != null || H.will != null ? '<div class="cstats">' + (H.ac != null ? '<span>AC <b>' + H.ac + '</b></span>' : '') + (H.will != null ? '<span>Will <b>' + H.will + '</b></span>' : '') + '</div>' : '');
-  h += '<div class="chead"><span>Gear</span></div><div class="hint">' + esc(H.gear || '') + '</div>' + ws.map(w => { const k = weaponOf(w), W = WEAPONS[k];
+  h += '<div class="chead"><span>Gear</span></div>' + (H.src === 'custom' ? '<div class="ctrls"><input class="tin hgear" value="' + esc(H.gear || '') + '" placeholder="Eg Spear, shield" aria-label="Gear" autocomplete="off" spellcheck="false" style="flex:1;min-width:0"></div>' : '<div class="hint">' + esc(H.gear || '') + '</div>') + ws.map(w => { const k = weaponOf(w), W = WEAPONS[k];
     return '<div class="cwep"><div class="wgrid"><span class="wn"><b>' + esc(w) + '</b></span><span class="wr">' + (W[4] ? esc(W[1]) : 'Melee') + '</span><span>Hit ' + (H.hit == null ? '?' : sgn0(H.hit)) + '</span><span>Dmg ' + hDmg(H, W) + '</span></div>' +
       '<div class="hint">Nat 19: ' + esc(W[2]) + (W[3] ? '. ' + esc(W[3]) : '') + '</div><div class="wbtns">' + (H.hit != null ? '<button class="chipbtn" data-act="hatk" data-w="' + esc(k) + '">Attack</button>' : '') + '<button class="chipbtn" data-act="hdmg" data-w="' + esc(k) + '">Damage</button></div></div>'; }).join('');
-  h += '<div class="cnote"><b>Personality:</b> ' + esc(H.personality) + '. <b>Trait:</b> ' + esc(H.trait) + '. <b>Catchphrase:</b> "' + esc(H.catchphrase) + '"</div>' +
-    '<div class="hint">' + (H.kind === 'merc' ? 'Means to fight, but won\'t be a trap monkey or campfire cook.' : 'Won\'t fight unless cornered; may take other safe roles if able.') + ' Won\'t do anything the PCs aren\'t willing to do themselves. Dies at 0 HP; the GM may let a PC spend 1 Luck for a Death save (p.156).</div>' +
-    '<div class="chead"><span>Wages</span><span class="hint">' + H.fee + ' sp a day (GM\'s rate, p.156)' + (H.paid ? ' &middot; paid ' + H.paid + (H.paid > 1 ? ' days' : ' day') + ' so far' : '') + '</span></div>' +
-    '<div class="ctrls"><input class="tin hdays" id="hdays" type="number" inputmode="numeric" min="1" value="1" style="max-width:5em;flex:0 0 5em"><span class="hint">days</span><button class="go" data-act="hpay1">Pay' + (emp ? ' from ' + esc(emp.name) : '') + '</button></div>' +
+  h += (H.personality ? '<div class="cnote"><b>Personality:</b> ' + esc(H.personality) + '. <b>Trait:</b> ' + esc(H.trait) + '. <b>Catchphrase:</b> "' + esc(H.catchphrase) + '"</div>' : '') +
+    '<div class="hint">' + (H.kind === 'merc' ? 'Means to fight, but won\'t be a trap monkey or campfire cook.' : H.kind === 'nc' ? 'Won\'t fight unless cornered; may take other safe roles if able.' : '') + ' Won\'t do anything the PCs aren\'t willing to do themselves. Dies at 0 HP; the GM may let a PC spend 1 Luck for a Death save (p.156).</div>' +
+    (H.unpaid ? '<div class="chead"><span>Wages</span><span class="hint">Unpaid</span></div><div class="ctrls"><button class="chipbtn" data-act="hpaystart">Start paying them</button></div>'
+      : '<div class="chead"><span>Wages</span><span class="hint">' + H.fee + ' sp a day (GM\'s rate, p.156)' + (H.paid ? ' &middot; paid ' + H.paid + (H.paid > 1 ? ' days' : ' day') + ' so far' : '') + '</span></div>' +
+    (H.src === 'custom' || H.wasUnpaid ? '<div class="cform"><label class="hlab"><span>sp a day</span><input class="tin hfield" data-f="fee" type="number" inputmode="numeric" value="' + H.fee + '"></label></div>' : '') +
+    '<div class="ctrls"><input class="tin hdays" id="hdays" type="number" inputmode="numeric" min="1" value="1" style="max-width:5em;flex:0 0 5em"><span class="hint">days</span><button class="go" data-act="hpay1">Pay' + (emp ? ' from ' + esc(emp.name) : '') + '</button></div>') +
     '<div class="ctrls">' + (H.will != null ? '<button class="chipbtn" data-act="hmorale">Morale</button>' : '') + ((H.hp === 0) && !H.deathUsed ? '<button class="chipbtn" data-act="hdeath">' + (emp ? esc(emp.name) + ' spends 1 Luck: ' : '1 Luck: ') + 'Death save</button>' : '') +
     '<button class="chipbtn" data-act="hadv">Survived: advancement 2d6</button><button class="chipbtn" data-act="hpay">Poor treatment: Payback 2d6</button></div>' +
     ((H.adv || []).length ? '<div class="chead"><span>Advancements</span></div><ul class="clist">' + H.adv.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
@@ -2906,6 +2936,10 @@ function hireAct(H, a, b) {
     pchange(() => { emp.play.luck -= 1; H.deathUsed = true; });
     const msg = H.name + ' Death save ' + t + ' (' + emp.name + ' spent 1 Luck): rolled ' + r + ' -- ' + (ok ? 'Success: dying, can be saved' : 'Failure: dead');
     logIt(H.name + ': Death save', msg, 'Party'); return ptoast(msg, ROLLMS); }
+  if (a === 'hpaystart') { const fee = H.kind === 'merc' ? 10 : H.kind === 'nc' ? 3 : 0;   // the book's rates (p.156); it has none for anyone else, so Other starts at 0 to fill in
+    logIt(H.name + ': now paid', fee ? fee + ' sp a day' : 'rate to be set', 'Party');
+    return pchange(() => { H.unpaid = false; H.wasUnpaid = true; H.fee = fee; }); }
+  if (a === 'hpay1' && !H.fee) return ptoast('Enter their sp a day first.');
   if (a === 'hpay1') { if (!emp) return ptoast('Choose who they work for: that PC pays.'); const d = Math.max(1, Math.floor(+($('hdays') || {}).value || 1)), amt = d * H.fee;
     if ((emp.play.coins || 0) < amt) return ptoast(d + (d > 1 ? ' days' : ' day') + ' of wages is ' + amt + ' sp; ' + emp.name + ' has ' + (emp.play.coins || 0) + ' sp.', ROLLMS);
     pchange(() => { emp.play.coins -= amt; H.paid = (H.paid || 0) + d; }); logIt(emp.name + ': wages', H.name + ', ' + d + (d > 1 ? ' days' : ' day') + ', ' + amt + ' sp', 'Party');
@@ -3103,6 +3137,12 @@ $('p-party').addEventListener('click', async e => {
     RECRUIT = { by: r.id, want: '' }; PARTY.cur = r.id; r.play.page = 'hirelings'; psave(); drawParty(); const t = $('ptabs'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   if (a === 'rclose') { RECRUIT = null; return drawParty(); }
   if (a === 'rwant' && RECRUIT) { RECRUIT.want = b.dataset.v; return drawParty(); }
+  if (a === 'rmode' && RECRUIT) { RECRUIT.mode = b.dataset.v; return drawParty(); }
+  if (a === 'rakind' && RECRUIT) { if ($('raname')) RECRUIT.aname = $('raname').value; RECRUIT.akind = b.dataset.v; return drawParty(); }
+  if (a === 'radd' && RECRUIT) { const by = PARTY.chars.find(x => x.id === RECRUIT.by); if (!by) return;
+    const H = addHireling(by, RECRUIT.akind || 'roll', (($('raname') || {}).value || '').trim());
+    logIt(by.name + ': added a hireling', H.name + ' (' + hKind(H) + ', unpaid)', 'Party'); RECRUIT = null;
+    pchange(() => { PARTY.hire = (PARTY.hire || []).concat([H]); }); return ptoast(H.name + ' joins ' + by.name + ' (unpaid).'); }
   if (a === 'rgo' && RECRUIT) return recruitRoll();
   if (a === 'rrr' && RECRUIT && RECRUIT.k) return recruitReroll();
   if (a === 'rhire' && RECRUIT && RECRUIT.cands) { const x = RECRUIT.cands[+b.dataset.i]; if (!x || x.hired) return; x.hired = true;
@@ -3471,6 +3511,7 @@ $('p-party').addEventListener('change', e => {
   const c = PC();
   if (e.target.classList.contains('hnamein')) { const H = (PARTY.hire || []).find(x => x.id === PARTY.cur), v = e.target.value.trim(); HNAME = null; if (!H || !v || v === H.name) return drawParty();
     return pchange(() => { H.name = v; }); }
+  if (e.target.classList.contains('hgear')) { const H = (PARTY.hire || []).find(x => x.id === PARTY.cur); if (!H) return; const v = e.target.value.trim(); return pchange(() => { H.gear = v; }); }
   if (e.target.classList.contains('hfield')) { const H = (PARTY.hire || []).find(x => x.id === PARTY.cur), f = e.target.dataset.f, v = e.target.value.trim(); if (!H) return;
     return pchange(() => { H[f] = v === '' ? null : +v; if (f === 'hpMax') H.hp = null; }); }
   if (c && e.target.classList.contains('cfield')) { const m = c.play.comps[+e.target.dataset.i], f = e.target.dataset.f, v = e.target.value.trim(); if (!m) return;
